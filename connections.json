@@ -1,0 +1,85 @@
+{
+  "version": "1.0",
+  "defaultExchange": "binance",
+  "predictionDays": 7,
+  "watchlist": ["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "ADA/USDT"],
+  "stocks_watchlist": ["AAPL", "TSLA", "MSFT", "SPY", "QQQ"],
+  "exchanges": {
+    "binance": {
+      "enabled": true,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "defaultSymbols": ["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT"],
+      "rateLimit": 1200,
+      "description": "Mayor exchange del mundo por volumen"
+    },
+    "coinbase": {
+      "enabled": false,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "defaultSymbols": ["BTC/USD", "ETH/USD", "SOL/USD"],
+      "rateLimit": 400,
+      "description": "Exchange principal del mercado US"
+    },
+    "kraken": {
+      "enabled": false,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "defaultSymbols": ["BTC/USDT", "ETH/USDT", "SOL/USDT"],
+      "rateLimit": 1000,
+      "description": "Exchange europeo regulado"
+    },
+    "okx": {
+      "enabled": false,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "passphrase": "",
+      "defaultSymbols": ["BTC/USDT", "ETH/USDT"],
+      "rateLimit": 1000,
+      "description": "Exchange asiático top 3"
+    },
+    "bybit": {
+      "enabled": false,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "defaultSymbols": ["BTC/USDT", "ETH/USDT"],
+      "rateLimit": 1000,
+      "description": "Exchange derivados y spot"
+    },
+    "kucoin": {
+      "enabled": false,
+      "sandbox": false,
+      "apiKey": "",
+      "secret": "",
+      "passphrase": "",
+      "defaultSymbols": ["BTC/USDT", "ETH/USDT"],
+      "rateLimit": 333,
+      "description": "Exchange con amplia variedad de altcoins"
+    }
+  },
+  "timeframes": {
+    "available": ["1m", "5m", "15m", "1h", "4h", "1d", "1w"],
+    "default": "1d",
+    "historical_limit": 365
+  },
+  "ml_model": {
+    "estimators": 200,
+    "learning_rate": 0.05,
+    "max_depth": 4,
+    "train_test_split": 0.2
+  },
+  "paper_trading": {
+    "initial_balance_usdt": 10000,
+    "enabled": true
+  },
+  "dashboard": {
+    "refresh_seconds": 60,
+    "theme": "dark",
+    "port": 8501
+  }
+}

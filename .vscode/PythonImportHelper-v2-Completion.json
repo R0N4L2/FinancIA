@@ -1,0 +1,1266 @@
+[
+    {
+        "label": "json",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "json",
+        "description": "json",
+        "detail": "json",
+        "documentation": {}
+    },
+    {
+        "label": "anthropic",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "anthropic",
+        "description": "anthropic",
+        "detail": "anthropic",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ticker",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ohlcv",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_orderbook",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_stock",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "list_markets",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ticker",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ohlcv",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "get_exchange",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ohlcv",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ticker",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_orderbook",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "list_markets",
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "isExtraImport": true,
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "predict_future",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "technical_analysis",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "technical_analysis",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "technical_analysis",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "predict_future",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "add_features",
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "isExtraImport": true,
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "place_paper_order",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_portfolio",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_orders",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_portfolio",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_orders",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "place_paper_order",
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "isExtraImport": true,
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_fear_greed",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_crypto_news",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_global_market",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_trending_coins",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_fear_greed",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_crypto_news",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_coingecko_sentiment",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_reddit_sentiment",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_global_market",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_trending_coins",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_fear_greed",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_crypto_news",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_coingecko_sentiment",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_reddit_sentiment",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_global_market",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_trending_coins",
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "isExtraImport": true,
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "analyze_sentiment",
+        "importPath": "agent.sentiment_analyzer",
+        "description": "agent.sentiment_analyzer",
+        "isExtraImport": true,
+        "detail": "agent.sentiment_analyzer",
+        "documentation": {}
+    },
+    {
+        "label": "analyze_sentiment",
+        "importPath": "agent.sentiment_analyzer",
+        "description": "agent.sentiment_analyzer",
+        "isExtraImport": true,
+        "detail": "agent.sentiment_analyzer",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_API_KEY",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_MODEL",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_API_KEY",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_MODEL",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "EXCHANGES",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "DEFAULT_EXCHANGE",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "PREDICTION_PERIODS",
+        "importPath": "config",
+        "description": "config",
+        "isExtraImport": true,
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "TOOLS",
+        "importPath": "agent.tools",
+        "description": "agent.tools",
+        "isExtraImport": true,
+        "detail": "agent.tools",
+        "documentation": {}
+    },
+    {
+        "label": "CONN",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "CONN",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_default_exchange",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "CONN",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "CONN",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_watchlist",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_enabled_exchanges",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_default_exchange",
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "isExtraImport": true,
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "ccxt",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "ccxt",
+        "description": "ccxt",
+        "detail": "ccxt",
+        "documentation": {}
+    },
+    {
+        "label": "pandas",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "pandas",
+        "description": "pandas",
+        "detail": "pandas",
+        "documentation": {}
+    },
+    {
+        "label": "yfinance",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "yfinance",
+        "description": "yfinance",
+        "detail": "yfinance",
+        "documentation": {}
+    },
+    {
+        "label": "datetime",
+        "importPath": "datetime",
+        "description": "datetime",
+        "isExtraImport": true,
+        "detail": "datetime",
+        "documentation": {}
+    },
+    {
+        "label": "datetime",
+        "importPath": "datetime",
+        "description": "datetime",
+        "isExtraImport": true,
+        "detail": "datetime",
+        "documentation": {}
+    },
+    {
+        "label": "timedelta",
+        "importPath": "datetime",
+        "description": "datetime",
+        "isExtraImport": true,
+        "detail": "datetime",
+        "documentation": {}
+    },
+    {
+        "label": "datetime",
+        "importPath": "datetime",
+        "description": "datetime",
+        "isExtraImport": true,
+        "detail": "datetime",
+        "documentation": {}
+    },
+    {
+        "label": "datetime",
+        "importPath": "datetime",
+        "description": "datetime",
+        "isExtraImport": true,
+        "detail": "datetime",
+        "documentation": {}
+    },
+    {
+        "label": "httpx",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "httpx",
+        "description": "httpx",
+        "detail": "httpx",
+        "documentation": {}
+    },
+    {
+        "label": "numpy",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "numpy",
+        "description": "numpy",
+        "detail": "numpy",
+        "documentation": {}
+    },
+    {
+        "label": "RandomForestRegressor",
+        "importPath": "sklearn.ensemble",
+        "description": "sklearn.ensemble",
+        "isExtraImport": true,
+        "detail": "sklearn.ensemble",
+        "documentation": {}
+    },
+    {
+        "label": "GradientBoostingRegressor",
+        "importPath": "sklearn.ensemble",
+        "description": "sklearn.ensemble",
+        "isExtraImport": true,
+        "detail": "sklearn.ensemble",
+        "documentation": {}
+    },
+    {
+        "label": "MinMaxScaler",
+        "importPath": "sklearn.preprocessing",
+        "description": "sklearn.preprocessing",
+        "isExtraImport": true,
+        "detail": "sklearn.preprocessing",
+        "documentation": {}
+    },
+    {
+        "label": "train_test_split",
+        "importPath": "sklearn.model_selection",
+        "description": "sklearn.model_selection",
+        "isExtraImport": true,
+        "detail": "sklearn.model_selection",
+        "documentation": {}
+    },
+    {
+        "label": "mean_absolute_percentage_error",
+        "importPath": "sklearn.metrics",
+        "description": "sklearn.metrics",
+        "isExtraImport": true,
+        "detail": "sklearn.metrics",
+        "documentation": {}
+    },
+    {
+        "label": "ta",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "ta",
+        "description": "ta",
+        "detail": "ta",
+        "documentation": {}
+    },
+    {
+        "label": "os",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "os",
+        "description": "os",
+        "detail": "os",
+        "documentation": {}
+    },
+    {
+        "label": "load_dotenv",
+        "importPath": "dotenv",
+        "description": "dotenv",
+        "isExtraImport": true,
+        "detail": "dotenv",
+        "documentation": {}
+    },
+    {
+        "label": "load_dotenv",
+        "importPath": "dotenv",
+        "description": "dotenv",
+        "isExtraImport": true,
+        "detail": "dotenv",
+        "documentation": {}
+    },
+    {
+        "label": "Path",
+        "importPath": "pathlib",
+        "description": "pathlib",
+        "isExtraImport": true,
+        "detail": "pathlib",
+        "documentation": {}
+    },
+    {
+        "label": "sys",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "sys",
+        "description": "sys",
+        "detail": "sys",
+        "documentation": {}
+    },
+    {
+        "label": "warnings",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "warnings",
+        "description": "warnings",
+        "detail": "warnings",
+        "documentation": {}
+    },
+    {
+        "label": "streamlit",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "streamlit",
+        "description": "streamlit",
+        "detail": "streamlit",
+        "documentation": {}
+    },
+    {
+        "label": "plotly.graph_objects",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "plotly.graph_objects",
+        "description": "plotly.graph_objects",
+        "detail": "plotly.graph_objects",
+        "documentation": {}
+    },
+    {
+        "label": "plotly.express",
+        "kind": 6,
+        "isExtraImport": true,
+        "importPath": "plotly.express",
+        "description": "plotly.express",
+        "detail": "plotly.express",
+        "documentation": {}
+    },
+    {
+        "label": "make_subplots",
+        "importPath": "plotly.subplots",
+        "description": "plotly.subplots",
+        "isExtraImport": true,
+        "detail": "plotly.subplots",
+        "documentation": {}
+    },
+    {
+        "label": "Console",
+        "importPath": "rich.console",
+        "description": "rich.console",
+        "isExtraImport": true,
+        "detail": "rich.console",
+        "documentation": {}
+    },
+    {
+        "label": "Panel",
+        "importPath": "rich.panel",
+        "description": "rich.panel",
+        "isExtraImport": true,
+        "detail": "rich.panel",
+        "documentation": {}
+    },
+    {
+        "label": "Markdown",
+        "importPath": "rich.markdown",
+        "description": "rich.markdown",
+        "isExtraImport": true,
+        "detail": "rich.markdown",
+        "documentation": {}
+    },
+    {
+        "label": "Prompt",
+        "importPath": "rich.prompt",
+        "description": "rich.prompt",
+        "isExtraImport": true,
+        "detail": "rich.prompt",
+        "documentation": {}
+    },
+    {
+        "label": "chat",
+        "importPath": "agent.financial_agent",
+        "description": "agent.financial_agent",
+        "isExtraImport": true,
+        "detail": "agent.financial_agent",
+        "documentation": {}
+    },
+    {
+        "label": "run_tool",
+        "kind": 2,
+        "importPath": "agent.financial_agent",
+        "description": "agent.financial_agent",
+        "peekOfCode": "def run_tool(tool_name: str, tool_input: dict) -> str:\n    try:\n        if tool_name == \"get_price\":\n            result = fetch_ticker(tool_input[\"symbol\"], tool_input.get(\"exchange\", \"binance\"))\n            return json.dumps(result, default=str)\n        elif tool_name == \"get_historical_data\":\n            df = fetch_ohlcv(\n                tool_input[\"symbol\"],\n                tool_input.get(\"timeframe\", \"1d\"),\n                tool_input.get(\"limit\", 365),",
+        "detail": "agent.financial_agent",
+        "documentation": {}
+    },
+    {
+        "label": "chat",
+        "kind": 2,
+        "importPath": "agent.financial_agent",
+        "description": "agent.financial_agent",
+        "peekOfCode": "def chat(user_message: str, history: list) -> tuple[str, list]:\n    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)\n    history.append({\"role\": \"user\", \"content\": user_message})\n    while True:\n        response = client.messages.create(\n            model=ANTHROPIC_MODEL,\n            max_tokens=4096,\n            system=SYSTEM_PROMPT,\n            tools=TOOLS,\n            messages=history,",
+        "detail": "agent.financial_agent",
+        "documentation": {}
+    },
+    {
+        "label": "SYSTEM_PROMPT",
+        "kind": 5,
+        "importPath": "agent.financial_agent",
+        "description": "agent.financial_agent",
+        "peekOfCode": "SYSTEM_PROMPT = \"\"\"Eres un agente financiero experto especializado en criptomonedas y mercados financieros.\nTus capacidades:\n- Leer precios en tiempo real de múltiples exchanges (Binance, Coinbase, Kraken, etc.)\n- Analizar datos históricos y calcular indicadores técnicos (RSI, MACD, Bollinger Bands, EMAs)\n- Predecir precios usando modelos de Machine Learning (Gradient Boosting con features técnicos)\n- Ejecutar paper trading para simular estrategias sin riesgo\n- Analizar acciones tradicionales y ETFs\nCuando analices un activo:\n1. Obtén el precio actual y contexto 24h\n2. Realiza análisis técnico completo",
+        "detail": "agent.financial_agent",
+        "documentation": {}
+    },
+    {
+        "label": "analyze_sentiment",
+        "kind": 2,
+        "importPath": "agent.sentiment_analyzer",
+        "description": "agent.sentiment_analyzer",
+        "peekOfCode": "def analyze_sentiment(symbol: str, exchange: str = \"binance\") -> dict:\n    \"\"\"\n    Recolecta datos de múltiples fuentes y usa Claude para generar\n    una señal de trading con justificación completa.\n    \"\"\"\n    raw = _collect_all_data(symbol, exchange)\n    prompt = f\"\"\"Eres un analista financiero senior especializado en criptomonedas.\nAnaliza los siguientes datos de mercado y sentimiento para {symbol} y emite una señal de trading.\n=== DATOS DISPONIBLES ===\n{json.dumps(raw, indent=2, default=str, ensure_ascii=False)}",
+        "detail": "agent.sentiment_analyzer",
+        "documentation": {}
+    },
+    {
+        "label": "_client",
+        "kind": 5,
+        "importPath": "agent.sentiment_analyzer",
+        "description": "agent.sentiment_analyzer",
+        "peekOfCode": "_client = None\ndef _get_client():\n    global _client\n    if _client is None:\n        _client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)\n    return _client\ndef _collect_all_data(symbol: str, exchange: str) -> dict:\n    \"\"\"Recolecta todas las fuentes de datos para un símbolo.\"\"\"\n    base = symbol.split(\"/\")[0]\n    data = {}",
+        "detail": "agent.sentiment_analyzer",
+        "documentation": {}
+    },
+    {
+        "label": "TOOLS",
+        "kind": 5,
+        "importPath": "agent.tools",
+        "description": "agent.tools",
+        "peekOfCode": "TOOLS = [\n    {\n        \"name\": \"get_price\",\n        \"description\": \"Obtiene el precio actual y estadísticas 24h de un par crypto (ej: BTC/USDT) desde un exchange.\",\n        \"input_schema\": {\n            \"type\": \"object\",\n            \"properties\": {\n                \"symbol\": {\"type\": \"string\", \"description\": \"Par de trading, ej: BTC/USDT, ETH/USDT\"},\n                \"exchange\": {\"type\": \"string\", \"description\": \"Exchange: binance, coinbase, kraken\", \"default\": \"binance\"},\n            },",
+        "detail": "agent.tools",
+        "documentation": {}
+    },
+    {
+        "label": "get_exchange",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def get_exchange(name: str = None) -> ccxt.Exchange:\n    name = name or _DEFAULT\n    ex_cfg = CONN[\"exchanges\"].get(name, {})\n    exchange_class = getattr(ccxt, name)\n    params = {}\n    if ex_cfg.get(\"apiKey\"):\n        params[\"apiKey\"] = ex_cfg[\"apiKey\"]\n        params[\"secret\"] = ex_cfg[\"secret\"]\n    if ex_cfg.get(\"passphrase\"):\n        params[\"password\"] = ex_cfg[\"passphrase\"]",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ohlcv",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def fetch_ohlcv(symbol: str, timeframe: str = \"1d\", limit: int = 365, exchange_name: str = None) -> pd.DataFrame:\n    exchange = get_exchange(exchange_name)\n    ohlcv = exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)\n    df = pd.DataFrame(ohlcv, columns=[\"timestamp\", \"open\", \"high\", \"low\", \"close\", \"volume\"])\n    df[\"timestamp\"] = pd.to_datetime(df[\"timestamp\"], unit=\"ms\")\n    df.set_index(\"timestamp\", inplace=True)\n    return df\ndef fetch_ticker(symbol: str, exchange_name: str = None) -> dict:\n    exchange = get_exchange(exchange_name)\n    ticker = exchange.fetch_ticker(symbol)",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_ticker",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def fetch_ticker(symbol: str, exchange_name: str = None) -> dict:\n    exchange = get_exchange(exchange_name)\n    ticker = exchange.fetch_ticker(symbol)\n    return {\n        \"symbol\": ticker[\"symbol\"],\n        \"price\": ticker[\"last\"],\n        \"change_24h\": ticker[\"percentage\"],\n        \"high_24h\": ticker[\"high\"],\n        \"low_24h\": ticker[\"low\"],\n        \"volume_24h\": ticker[\"quoteVolume\"],",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_orderbook",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def fetch_orderbook(symbol: str, exchange_name: str = None, depth: int = 10) -> dict:\n    exchange = get_exchange(exchange_name)\n    ob = exchange.fetch_order_book(symbol, limit=depth)\n    return {\n        \"symbol\": symbol,\n        \"bids\": ob[\"bids\"][:depth],\n        \"asks\": ob[\"asks\"][:depth],\n        \"timestamp\": datetime.utcnow().isoformat(),\n    }\ndef fetch_stock(ticker_symbol: str, period: str = \"1y\") -> pd.DataFrame:",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_stock",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def fetch_stock(ticker_symbol: str, period: str = \"1y\") -> pd.DataFrame:\n    \"\"\"Datos de acciones tradicionales vía Yahoo Finance.\"\"\"\n    stock = yf.Ticker(ticker_symbol)\n    df = stock.history(period=period)\n    return df\ndef list_markets(exchange_name: str = None) -> list[str]:\n    exchange = get_exchange(exchange_name)\n    markets = exchange.load_markets()\n    return [s for s in markets if \"/USDT\" in s][:50]\ndef fetch_balance(exchange_name: str = None) -> dict:",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "list_markets",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def list_markets(exchange_name: str = None) -> list[str]:\n    exchange = get_exchange(exchange_name)\n    markets = exchange.load_markets()\n    return [s for s in markets if \"/USDT\" in s][:50]\ndef fetch_balance(exchange_name: str = None) -> dict:\n    \"\"\"Requiere API keys configuradas.\"\"\"\n    exchange = get_exchange(exchange_name)\n    balance = exchange.fetch_balance()\n    return {k: v for k, v in balance[\"total\"].items() if v and v > 0}",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "fetch_balance",
+        "kind": 2,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "def fetch_balance(exchange_name: str = None) -> dict:\n    \"\"\"Requiere API keys configuradas.\"\"\"\n    exchange = get_exchange(exchange_name)\n    balance = exchange.fetch_balance()\n    return {k: v for k, v in balance[\"total\"].items() if v and v > 0}",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "_DEFAULT",
+        "kind": 5,
+        "importPath": "data.market_data",
+        "description": "data.market_data",
+        "peekOfCode": "_DEFAULT = get_default_exchange(CONN)\ndef get_exchange(name: str = None) -> ccxt.Exchange:\n    name = name or _DEFAULT\n    ex_cfg = CONN[\"exchanges\"].get(name, {})\n    exchange_class = getattr(ccxt, name)\n    params = {}\n    if ex_cfg.get(\"apiKey\"):\n        params[\"apiKey\"] = ex_cfg[\"apiKey\"]\n        params[\"secret\"] = ex_cfg[\"secret\"]\n    if ex_cfg.get(\"passphrase\"):",
+        "detail": "data.market_data",
+        "documentation": {}
+    },
+    {
+        "label": "get_fear_greed",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_fear_greed() -> dict:\n    \"\"\"Alternative.me Fear & Greed Index — gratis, sin API key.\"\"\"\n    try:\n        r = httpx.get(\"https://api.alternative.me/fng/?limit=7\", timeout=_TIMEOUT)\n        data = r.json()[\"data\"]\n        current = data[0]\n        history = [{\"date\": d[\"timestamp\"], \"value\": int(d[\"value\"]), \"label\": d[\"value_classification\"]} for d in data]\n        return {\n            \"value\": int(current[\"value\"]),\n            \"label\": current[\"value_classification\"],",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_crypto_news",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_crypto_news(symbol: str = \"bitcoin\", limit: int = 20) -> list[dict]:\n    \"\"\"CryptoPanic API pública — noticias en tiempo real sin API key.\"\"\"\n    coin_map = {\n        \"BTC\": \"BTC\", \"ETH\": \"ETH\", \"SOL\": \"SOL\",\n        \"BNB\": \"BNB\", \"XRP\": \"XRP\", \"ADA\": \"ADA\",\n    }\n    base = symbol.split(\"/\")[0].upper() if \"/\" in symbol else symbol.upper()\n    currency = coin_map.get(base, base)\n    try:\n        url = f\"https://cryptopanic.com/api/free/v1/posts/?auth_token=free&currencies={currency}&kind=news&public=true\"",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_coingecko_sentiment",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_coingecko_sentiment(coin_id: str = \"bitcoin\") -> dict:\n    \"\"\"CoinGecko datos de sentimiento comunidad — gratis.\"\"\"\n    coin_id_map = {\n        \"BTC\": \"bitcoin\", \"ETH\": \"ethereum\", \"SOL\": \"solana\",\n        \"BNB\": \"binancecoin\", \"XRP\": \"ripple\", \"ADA\": \"cardano\",\n    }\n    base = coin_id.split(\"/\")[0].upper() if \"/\" in coin_id else coin_id.upper()\n    cg_id = coin_id_map.get(base, base.lower())\n    try:\n        url = f\"https://api.coingecko.com/api/v3/coins/{cg_id}?localization=false&tickers=false&market_data=true&community_data=true&developer_data=false\"",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_reddit_sentiment",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_reddit_sentiment(symbol: str = \"bitcoin\") -> dict:\n    \"\"\"Reddit API pública — posts recientes de subreddits crypto.\"\"\"\n    sub_map = {\n        \"BTC\": \"Bitcoin\", \"ETH\": \"ethereum\", \"SOL\": \"solana\",\n        \"BNB\": \"BNBChain\", \"XRP\": \"XRP\", \"ADA\": \"cardano\",\n    }\n    base = symbol.split(\"/\")[0].upper() if \"/\" in symbol else symbol.upper()\n    subreddit = sub_map.get(base, \"CryptoCurrency\")\n    try:\n        headers = {\"User-Agent\": \"FinancialAgent/1.0\"}",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_global_market",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_global_market() -> dict:\n    \"\"\"CoinGecko métricas globales del mercado crypto.\"\"\"\n    try:\n        r = httpx.get(\"https://api.coingecko.com/api/v3/global\", timeout=_TIMEOUT)\n        d = r.json()[\"data\"]\n        return {\n            \"total_market_cap_usd\": d[\"total_market_cap\"].get(\"usd\", 0),\n            \"total_volume_24h\": d[\"total_volume\"].get(\"usd\", 0),\n            \"btc_dominance\": round(d[\"market_cap_percentage\"].get(\"btc\", 0), 2),\n            \"eth_dominance\": round(d[\"market_cap_percentage\"].get(\"eth\", 0), 2),",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "get_trending_coins",
+        "kind": 2,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "def get_trending_coins() -> list[dict]:\n    \"\"\"CoinGecko monedas en tendencia ahora mismo.\"\"\"\n    try:\n        r = httpx.get(\"https://api.coingecko.com/api/v3/search/trending\", timeout=_TIMEOUT)\n        coins = r.json().get(\"coins\", [])\n        return [\n            {\n                \"name\": c[\"item\"][\"name\"],\n                \"symbol\": c[\"item\"][\"symbol\"],\n                \"market_cap_rank\": c[\"item\"].get(\"market_cap_rank\"),",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "_TIMEOUT",
+        "kind": 5,
+        "importPath": "data.sentiment",
+        "description": "data.sentiment",
+        "peekOfCode": "_TIMEOUT = 10\ndef get_fear_greed() -> dict:\n    \"\"\"Alternative.me Fear & Greed Index — gratis, sin API key.\"\"\"\n    try:\n        r = httpx.get(\"https://api.alternative.me/fng/?limit=7\", timeout=_TIMEOUT)\n        data = r.json()[\"data\"]\n        current = data[0]\n        history = [{\"date\": d[\"timestamp\"], \"value\": int(d[\"value\"]), \"label\": d[\"value_classification\"]} for d in data]\n        return {\n            \"value\": int(current[\"value\"]),",
+        "detail": "data.sentiment",
+        "documentation": {}
+    },
+    {
+        "label": "place_paper_order",
+        "kind": 2,
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "peekOfCode": "def place_paper_order(symbol: str, side: str, amount: float, price: float) -> dict:\n    base, quote = symbol.split(\"/\")\n    order = {\n        \"id\": f\"paper_{len(_paper_orders)+1}\",\n        \"symbol\": symbol,\n        \"side\": side,\n        \"amount\": amount,\n        \"price\": price,\n        \"cost\": amount * price,\n        \"timestamp\": datetime.utcnow().isoformat(),",
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_portfolio",
+        "kind": 2,
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "peekOfCode": "def get_paper_portfolio() -> dict:\n    return {\"portfolio\": _paper_portfolio, \"orders_count\": len(_paper_orders)}\ndef get_paper_orders() -> list:\n    return _paper_orders[-10:]  # últimas 10 órdenes\ndef place_real_order(symbol: str, side: str, amount: float, exchange_name: str = DEFAULT_EXCHANGE) -> dict:\n    \"\"\"Ejecuta orden real — requiere API keys con permisos de trading.\"\"\"\n    exchange = get_exchange(exchange_name)\n    if side == \"buy\":\n        order = exchange.create_market_buy_order(symbol, amount)\n    else:",
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "get_paper_orders",
+        "kind": 2,
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "peekOfCode": "def get_paper_orders() -> list:\n    return _paper_orders[-10:]  # últimas 10 órdenes\ndef place_real_order(symbol: str, side: str, amount: float, exchange_name: str = DEFAULT_EXCHANGE) -> dict:\n    \"\"\"Ejecuta orden real — requiere API keys con permisos de trading.\"\"\"\n    exchange = get_exchange(exchange_name)\n    if side == \"buy\":\n        order = exchange.create_market_buy_order(symbol, amount)\n    else:\n        order = exchange.create_market_sell_order(symbol, amount)\n    return order",
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "place_real_order",
+        "kind": 2,
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "peekOfCode": "def place_real_order(symbol: str, side: str, amount: float, exchange_name: str = DEFAULT_EXCHANGE) -> dict:\n    \"\"\"Ejecuta orden real — requiere API keys con permisos de trading.\"\"\"\n    exchange = get_exchange(exchange_name)\n    if side == \"buy\":\n        order = exchange.create_market_buy_order(symbol, amount)\n    else:\n        order = exchange.create_market_sell_order(symbol, amount)\n    return order\ndef list_supported_exchanges() -> list[str]:\n    return [\"binance\", \"coinbase\", \"kraken\", \"okx\", \"bybit\", \"kucoin\", \"huobi\", \"gate\", \"mexc\"]",
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "list_supported_exchanges",
+        "kind": 2,
+        "importPath": "exchanges.connector",
+        "description": "exchanges.connector",
+        "peekOfCode": "def list_supported_exchanges() -> list[str]:\n    return [\"binance\", \"coinbase\", \"kraken\", \"okx\", \"bybit\", \"kucoin\", \"huobi\", \"gate\", \"mexc\"]",
+        "detail": "exchanges.connector",
+        "documentation": {}
+    },
+    {
+        "label": "add_features",
+        "kind": 2,
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "peekOfCode": "def add_features(df: pd.DataFrame) -> pd.DataFrame:\n    df = df.copy()\n    # Indicadores técnicos\n    df[\"rsi\"] = ta.momentum.RSIIndicator(df[\"close\"]).rsi()\n    df[\"macd\"] = ta.trend.MACD(df[\"close\"]).macd()\n    df[\"macd_signal\"] = ta.trend.MACD(df[\"close\"]).macd_signal()\n    df[\"bb_high\"] = ta.volatility.BollingerBands(df[\"close\"]).bollinger_hband()\n    df[\"bb_low\"] = ta.volatility.BollingerBands(df[\"close\"]).bollinger_lband()\n    df[\"ema_20\"] = ta.trend.EMAIndicator(df[\"close\"], window=20).ema_indicator()\n    df[\"ema_50\"] = ta.trend.EMAIndicator(df[\"close\"], window=50).ema_indicator()",
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "train_predictor",
+        "kind": 2,
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "peekOfCode": "def train_predictor(df: pd.DataFrame) -> tuple:\n    df = add_features(df)\n    feature_cols = [c for c in df.columns if c not in [\"close\"]]\n    X = df[feature_cols].values\n    y = df[\"close\"].values\n    scaler = MinMaxScaler()\n    X_scaled = scaler.fit_transform(X)\n    X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, shuffle=False)\n    model = GradientBoostingRegressor(n_estimators=200, learning_rate=0.05, max_depth=4, random_state=42)\n    model.fit(X_train, y_train)",
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "predict_future",
+        "kind": 2,
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "peekOfCode": "def predict_future(df: pd.DataFrame, days: int = PREDICTION_PERIODS) -> dict:\n    model, scaler, feature_cols, mape = train_predictor(df)\n    df_feat = add_features(df)\n    last_row = df_feat[feature_cols].iloc[-1].values.reshape(1, -1)\n    last_row_scaled = scaler.transform(last_row)\n    predictions = []\n    current = last_row_scaled.copy()\n    last_price = df[\"close\"].iloc[-1]\n    for i in range(days):\n        pred_price = model.predict(current)[0]",
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "technical_analysis",
+        "kind": 2,
+        "importPath": "models.predictor",
+        "description": "models.predictor",
+        "peekOfCode": "def technical_analysis(df: pd.DataFrame) -> dict:\n    df = add_features(df)\n    last = df.iloc[-1]\n    price = last[\"close\"]\n    signals = []\n    if last[\"rsi\"] < 30:\n        signals.append(\"RSI oversold — posible rebote\")\n    elif last[\"rsi\"] > 70:\n        signals.append(\"RSI overbought — posible corrección\")\n    if last[\"macd\"] > last[\"macd_signal\"]:",
+        "detail": "models.predictor",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_API_KEY",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "ANTHROPIC_API_KEY = os.getenv(\"ANTHROPIC_API_KEY\", \"\")\nANTHROPIC_MODEL = \"claude-sonnet-4-6\"\nEXCHANGES = {\n    \"binance\": {\n        \"apiKey\": os.getenv(\"BINANCE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"BINANCE_SECRET\", \"\"),\n    },\n    \"coinbase\": {\n        \"apiKey\": os.getenv(\"COINBASE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"COINBASE_SECRET\", \"\"),",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "ANTHROPIC_MODEL",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "ANTHROPIC_MODEL = \"claude-sonnet-4-6\"\nEXCHANGES = {\n    \"binance\": {\n        \"apiKey\": os.getenv(\"BINANCE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"BINANCE_SECRET\", \"\"),\n    },\n    \"coinbase\": {\n        \"apiKey\": os.getenv(\"COINBASE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"COINBASE_SECRET\", \"\"),\n    },",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "EXCHANGES",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "EXCHANGES = {\n    \"binance\": {\n        \"apiKey\": os.getenv(\"BINANCE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"BINANCE_SECRET\", \"\"),\n    },\n    \"coinbase\": {\n        \"apiKey\": os.getenv(\"COINBASE_API_KEY\", \"\"),\n        \"secret\": os.getenv(\"COINBASE_SECRET\", \"\"),\n    },\n    \"kraken\": {",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "DEFAULT_EXCHANGE",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "DEFAULT_EXCHANGE = \"binance\"\nDEFAULT_SYMBOLS = [\"BTC/USDT\", \"ETH/USDT\", \"SOL/USDT\"]\nPREDICTION_PERIODS = 7  # días a predecir",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "DEFAULT_SYMBOLS",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "DEFAULT_SYMBOLS = [\"BTC/USDT\", \"ETH/USDT\", \"SOL/USDT\"]\nPREDICTION_PERIODS = 7  # días a predecir",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "PREDICTION_PERIODS",
+        "kind": 5,
+        "importPath": "config",
+        "description": "config",
+        "peekOfCode": "PREDICTION_PERIODS = 7  # días a predecir",
+        "detail": "config",
+        "documentation": {}
+    },
+    {
+        "label": "load_connections",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def load_connections() -> dict:\n    with open(_CONFIG_PATH, \"r\", encoding=\"utf-8\") as f:\n        cfg = json.load(f)\n    # Inyectar API keys desde .env (no se guardan en el JSON)\n    env_keys = {\n        \"binance\":  (\"BINANCE_API_KEY\",  \"BINANCE_SECRET\",  None),\n        \"coinbase\": (\"COINBASE_API_KEY\", \"COINBASE_SECRET\", None),\n        \"kraken\":   (\"KRAKEN_API_KEY\",   \"KRAKEN_SECRET\",   None),\n        \"okx\":      (\"OKX_API_KEY\",      \"OKX_SECRET\",      \"OKX_PASSPHRASE\"),\n        \"bybit\":    (\"BYBIT_API_KEY\",     \"BYBIT_SECRET\",    None),",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "save_connections",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def save_connections(cfg: dict) -> None:\n    \"\"\"Guarda cambios al JSON (sin escribir keys sensibles).\"\"\"\n    safe = json.loads(json.dumps(cfg))\n    for ex in safe.get(\"exchanges\", {}).values():\n        ex[\"apiKey\"] = \"\"\n        ex[\"secret\"] = \"\"\n        ex.pop(\"passphrase\", None)\n    with open(_CONFIG_PATH, \"w\", encoding=\"utf-8\") as f:\n        json.dump(safe, f, indent=2, ensure_ascii=False)\ndef get_enabled_exchanges(cfg: dict) -> list[str]:",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_enabled_exchanges",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def get_enabled_exchanges(cfg: dict) -> list[str]:\n    return [name for name, ex in cfg[\"exchanges\"].items() if ex.get(\"enabled\")]\ndef get_exchange_config(cfg: dict, name: str) -> dict:\n    return cfg[\"exchanges\"].get(name, {})\ndef get_watchlist(cfg: dict) -> list[str]:\n    return cfg.get(\"watchlist\", [])\ndef get_default_exchange(cfg: dict) -> str:\n    return cfg.get(\"defaultExchange\", \"binance\")\n# Instancia global — cualquier módulo hace: from config_loader import CONN\nCONN = load_connections()",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_exchange_config",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def get_exchange_config(cfg: dict, name: str) -> dict:\n    return cfg[\"exchanges\"].get(name, {})\ndef get_watchlist(cfg: dict) -> list[str]:\n    return cfg.get(\"watchlist\", [])\ndef get_default_exchange(cfg: dict) -> str:\n    return cfg.get(\"defaultExchange\", \"binance\")\n# Instancia global — cualquier módulo hace: from config_loader import CONN\nCONN = load_connections()",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_watchlist",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def get_watchlist(cfg: dict) -> list[str]:\n    return cfg.get(\"watchlist\", [])\ndef get_default_exchange(cfg: dict) -> str:\n    return cfg.get(\"defaultExchange\", \"binance\")\n# Instancia global — cualquier módulo hace: from config_loader import CONN\nCONN = load_connections()",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "get_default_exchange",
+        "kind": 2,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "def get_default_exchange(cfg: dict) -> str:\n    return cfg.get(\"defaultExchange\", \"binance\")\n# Instancia global — cualquier módulo hace: from config_loader import CONN\nCONN = load_connections()",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "_CONFIG_PATH",
+        "kind": 5,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "_CONFIG_PATH = Path(__file__).parent / \"connections.json\"\ndef load_connections() -> dict:\n    with open(_CONFIG_PATH, \"r\", encoding=\"utf-8\") as f:\n        cfg = json.load(f)\n    # Inyectar API keys desde .env (no se guardan en el JSON)\n    env_keys = {\n        \"binance\":  (\"BINANCE_API_KEY\",  \"BINANCE_SECRET\",  None),\n        \"coinbase\": (\"COINBASE_API_KEY\", \"COINBASE_SECRET\", None),\n        \"kraken\":   (\"KRAKEN_API_KEY\",   \"KRAKEN_SECRET\",   None),\n        \"okx\":      (\"OKX_API_KEY\",      \"OKX_SECRET\",      \"OKX_PASSPHRASE\"),",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "CONN",
+        "kind": 5,
+        "importPath": "config_loader",
+        "description": "config_loader",
+        "peekOfCode": "CONN = load_connections()",
+        "detail": "config_loader",
+        "documentation": {}
+    },
+    {
+        "label": "cached_ticker",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_ticker(symbol, exchange):\n    return fetch_ticker(symbol, exchange)\n@st.cache_data(ttl=300)\ndef cached_ohlcv(symbol, timeframe, limit, exchange):\n    return fetch_ohlcv(symbol, timeframe, limit, exchange)\n@st.cache_data(ttl=300)\ndef cached_ta(symbol, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 200, exchange)\n    return technical_analysis(df), df\n@st.cache_data(ttl=600)",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_ohlcv",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_ohlcv(symbol, timeframe, limit, exchange):\n    return fetch_ohlcv(symbol, timeframe, limit, exchange)\n@st.cache_data(ttl=300)\ndef cached_ta(symbol, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 200, exchange)\n    return technical_analysis(df), df\n@st.cache_data(ttl=600)\ndef cached_prediction(symbol, days, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 500, exchange)\n    return predict_future(df, days)",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_ta",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_ta(symbol, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 200, exchange)\n    return technical_analysis(df), df\n@st.cache_data(ttl=600)\ndef cached_prediction(symbol, days, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 500, exchange)\n    return predict_future(df, days)\n@st.cache_data(ttl=30)\ndef cached_orderbook(symbol, exchange):\n    return fetch_orderbook(symbol, exchange, depth=15)",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_prediction",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_prediction(symbol, days, exchange):\n    df = cached_ohlcv(symbol, \"1d\", 500, exchange)\n    return predict_future(df, days)\n@st.cache_data(ttl=30)\ndef cached_orderbook(symbol, exchange):\n    return fetch_orderbook(symbol, exchange, depth=15)\n# ── Sidebar ───────────────────────────────────────────────────────────────────\nwith st.sidebar:\n    st.markdown(\"## 📊 Agente Financiero IA\")\n    st.markdown(\"---\")",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_orderbook",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_orderbook(symbol, exchange):\n    return fetch_orderbook(symbol, exchange, depth=15)\n# ── Sidebar ───────────────────────────────────────────────────────────────────\nwith st.sidebar:\n    st.markdown(\"## 📊 Agente Financiero IA\")\n    st.markdown(\"---\")\n    exchanges_enabled = get_enabled_exchanges(CONN) or [get_default_exchange(CONN)]\n    exchange = st.selectbox(\"Exchange\", options=exchanges_enabled, index=0)\n    watchlist = get_watchlist(CONN)\n    symbol = st.selectbox(\"Par de trading\", options=watchlist, index=0)",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_fear_greed",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_fear_greed():\n    return get_fear_greed()\n@st.cache_data(ttl=300)\ndef cached_news(symbol):\n    return get_crypto_news(symbol, limit=20)\n@st.cache_data(ttl=300)\ndef cached_cg_sentiment(symbol):\n    return get_coingecko_sentiment(symbol)\n@st.cache_data(ttl=300)\ndef cached_reddit(symbol):",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_news",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_news(symbol):\n    return get_crypto_news(symbol, limit=20)\n@st.cache_data(ttl=300)\ndef cached_cg_sentiment(symbol):\n    return get_coingecko_sentiment(symbol)\n@st.cache_data(ttl=300)\ndef cached_reddit(symbol):\n    return get_reddit_sentiment(symbol)\n@st.cache_data(ttl=120)\ndef cached_global():",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_cg_sentiment",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_cg_sentiment(symbol):\n    return get_coingecko_sentiment(symbol)\n@st.cache_data(ttl=300)\ndef cached_reddit(symbol):\n    return get_reddit_sentiment(symbol)\n@st.cache_data(ttl=120)\ndef cached_global():\n    return get_global_market()\n@st.cache_data(ttl=300)\ndef cached_trending():",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_reddit",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_reddit(symbol):\n    return get_reddit_sentiment(symbol)\n@st.cache_data(ttl=120)\ndef cached_global():\n    return get_global_market()\n@st.cache_data(ttl=300)\ndef cached_trending():\n    return get_trending_coins()\n@st.cache_data(ttl=600, show_spinner=False)\ndef cached_full_sentiment(symbol, exchange):",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_global",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_global():\n    return get_global_market()\n@st.cache_data(ttl=300)\ndef cached_trending():\n    return get_trending_coins()\n@st.cache_data(ttl=600, show_spinner=False)\ndef cached_full_sentiment(symbol, exchange):\n    return analyze_sentiment(symbol, exchange)\ntab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([\n    \"📈 Precio & Velas\",",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_trending",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_trending():\n    return get_trending_coins()\n@st.cache_data(ttl=600, show_spinner=False)\ndef cached_full_sentiment(symbol, exchange):\n    return analyze_sentiment(symbol, exchange)\ntab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([\n    \"📈 Precio & Velas\",\n    \"🔬 Análisis Técnico\",\n    \"🤖 Predicción ML\",\n    \"📚 Order Book\",",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "cached_full_sentiment",
+        "kind": 2,
+        "importPath": "dashboard",
+        "description": "dashboard",
+        "peekOfCode": "def cached_full_sentiment(symbol, exchange):\n    return analyze_sentiment(symbol, exchange)\ntab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([\n    \"📈 Precio & Velas\",\n    \"🔬 Análisis Técnico\",\n    \"🤖 Predicción ML\",\n    \"📚 Order Book\",\n    \"💼 Paper Trading\",\n    \"🧠 Sentimiento & Señal\",\n])",
+        "detail": "dashboard",
+        "documentation": {}
+    },
+    {
+        "label": "main",
+        "kind": 2,
+        "importPath": "main",
+        "description": "main",
+        "peekOfCode": "def main():\n    console.print(Panel.fit(\n        \"[bold cyan]Agente Financiero IA[/bold cyan]\\n\"\n        \"[dim]Análisis crypto · Predicción ML · Paper Trading[/dim]\\n\"\n        \"[dim]Exchanges: Binance · Coinbase · Kraken · +100 más via ccxt[/dim]\\n\\n\"\n        \"[yellow]Escribe 'salir' para terminar[/yellow]\",\n        border_style=\"cyan\"\n    ))\n    history = []\n    examples = [",
+        "detail": "main",
+        "documentation": {}
+    },
+    {
+        "label": "console",
+        "kind": 5,
+        "importPath": "main",
+        "description": "main",
+        "peekOfCode": "console = Console()\ndef main():\n    console.print(Panel.fit(\n        \"[bold cyan]Agente Financiero IA[/bold cyan]\\n\"\n        \"[dim]Análisis crypto · Predicción ML · Paper Trading[/dim]\\n\"\n        \"[dim]Exchanges: Binance · Coinbase · Kraken · +100 más via ccxt[/dim]\\n\\n\"\n        \"[yellow]Escribe 'salir' para terminar[/yellow]\",\n        border_style=\"cyan\"\n    ))\n    history = []",
+        "detail": "main",
+        "documentation": {}
+    }
+]

@@ -1,0 +1,11 @@
+anthropic>=0.40.0
+ccxt>=4.3.0
+yfinance>=0.2.40
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+prophet>=1.1.5
+ta>=0.11.0
+python-dotenv>=1.0.0
+rich>=13.7.0
+httpx>=0.27.0
