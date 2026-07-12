@@ -18,9 +18,11 @@ from data.market_data import fetch_ohlcv, fetch_ticker, fetch_orderbook, list_ma
 from models.predictor import technical_analysis, predict_future, add_features
 from exchanges.connector import get_paper_portfolio, get_paper_orders, place_paper_order
 from data.sentiment import (
-    get_fear_greed, get_crypto_news, get_coingecko_sentiment,
+    get_fear_greed, get_crypto_news, get_crypto_news_multi, get_coingecko_sentiment,
     get_reddit_sentiment, get_global_market, get_trending_coins,
 )
+from data.market_news import get_stock_news
+from data.historical_db import query_ohlcv
 from agent.sentiment_analyzer import analyze_sentiment
 
 # ── Configuración página ──────────────────────────────────────────────────────
@@ -116,7 +118,15 @@ def cached_fear_greed():
 
 @st.cache_data(ttl=300)
 def cached_news(symbol):
-    return get_crypto_news(symbol, limit=20)
+    return get_crypto_news_multi(symbol, limit=20)
+
+@st.cache_data(ttl=300)
+def cached_stock_news(ticker):
+    return get_stock_news(ticker, limit=15)
+
+@st.cache_data(ttl=600)
+def cached_history_db(asset_class, sym, timeframe="1d"):
+    return query_ohlcv(asset_class, sym, timeframe)
 
 @st.cache_data(ttl=300)
 def cached_cg_sentiment(symbol):
@@ -494,7 +504,7 @@ with tab5:
     st.info("Portafolio simulado con $10,000 USDT iniciales. Las órdenes no afectan fondos reales.")
 
     portfolio_data = get_paper_portfolio()
-    portfolio = portfolio_data["portfolio"]["portfolio"]
+    portfolio = portfolio_data["portfolio"]
     orders = get_paper_orders()
 
     # Valorar portafolio
@@ -517,7 +527,7 @@ with tab5:
     col1.metric("💰 Valor Total", f"${total_value:,.2f}", f"{(total_value/initial - 1)*100:+.2f}%",
                 delta_color="normal" if total_value >= initial else "inverse")
     col2.metric("💵 USDT libre", f"${portfolio.get('USDT', 0):,.2f}")
-    col3.metric("📦 Órdenes ejecutadas", portfolio_data["portfolio"]["orders_count"])
+    col3.metric("📦 Órdenes ejecutadas", portfolio_data["orders_count"])
 
     st.markdown("---")
 
@@ -730,6 +740,75 @@ with tab6:
                     st.markdown(f"• {post[:70]}{'...' if len(post) > 70 else ''}")
         except Exception as e:
             st.error(f"Reddit: {e}")
+
+    st.markdown("---")
+
+    # ── Noticias de mercados bursátiles ───────────────────────────────────────
+    st.markdown("#### 📈 Noticias de Mercados Bursátiles")
+    stocks_watchlist = CONN.get("stocks_watchlist", [])
+    if stocks_watchlist:
+        stock_ticker = st.selectbox("Acción / ETF", options=stocks_watchlist, key="stock_news_ticker")
+        try:
+            stock_news = cached_stock_news(stock_ticker)
+            if stock_news and "error" not in stock_news[0]:
+                for item in stock_news[:8]:
+                    source = item.get("source", "")
+                    pub = (item.get("published", "") or "")[:10]
+                    st.markdown(
+                        f"📄 **{item['title']}**  \n"
+                        f"<span style='color:#8892b0; font-size:12px'>{source} · {pub}</span>",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown("---")
+            else:
+                st.info(f"Sin noticias disponibles para {stock_ticker} en este momento.")
+        except Exception as e:
+            st.error(f"Error noticias bursátiles: {e}")
+    else:
+        st.info("No hay stocks_watchlist configurado en connections.json.")
+
+    st.markdown("---")
+
+    # ── Histórico de 10 años (base local) ─────────────────────────────────────
+    st.markdown("#### 🗄️ Histórico de Largo Plazo (Base Local, hasta 10 años)")
+    st.caption("Datos persistidos localmente vía `scripts/backfill_historical.py` — no depende de la API en vivo.")
+
+    hcol1, hcol2 = st.columns(2)
+    hist_asset_class = hcol1.selectbox("Clase de activo", options=["crypto", "stock"], key="hist_asset_class")
+    hist_options = get_watchlist(CONN) if hist_asset_class == "crypto" else stocks_watchlist
+    hist_symbol = hcol2.selectbox("Símbolo", options=hist_options, key="hist_symbol")
+
+    try:
+        df_hist_long = cached_history_db(hist_asset_class, hist_symbol)
+        if df_hist_long.empty:
+            st.info(f"Sin datos locales para {hist_symbol}. Corré `scripts/backfill_historical.py` para poblar la base.")
+        else:
+            years_span = (df_hist_long["date"].iloc[-1] - df_hist_long["date"].iloc[0]).days / 365.25
+            hm1, hm2, hm3 = st.columns(3)
+            hm1.metric("📅 Velas guardadas", f"{len(df_hist_long):,}")
+            hm2.metric("🕰️ Cobertura real", f"{years_span:.1f} años")
+            hm3.metric("💾 Fuente", df_hist_long["source"].iloc[-1])
+
+            fig_long = go.Figure()
+            fig_long.add_trace(go.Scatter(
+                x=df_hist_long["date"], y=df_hist_long["close"],
+                mode="lines", name=f"{hist_symbol} Close",
+                line=dict(color="#a78bfa", width=1.5),
+                fill="tozeroy", fillcolor="rgba(167,139,250,0.08)",
+            ))
+            fig_long.update_layout(
+                title=f"{hist_symbol} — Histórico local ({hist_asset_class})",
+                template="plotly_dark",
+                paper_bgcolor="#0e1117",
+                plot_bgcolor="#0e1117",
+                height=400,
+                margin=dict(l=10, r=10, t=40, b=10),
+            )
+            fig_long.update_xaxes(gridcolor="#1e2130")
+            fig_long.update_yaxes(gridcolor="#1e2130")
+            st.plotly_chart(fig_long, use_container_width=True)
+    except Exception as e:
+        st.error(f"Error histórico local: {e}")
 
     st.markdown("---")
 

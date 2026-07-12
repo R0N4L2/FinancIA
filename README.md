@@ -1,6 +1,8 @@
-# Agente Financiero IA
+# Agente Financiero IA (FinancIA)
 
 Agente de análisis financiero impulsado por **Claude (Anthropic)** con capacidades de análisis técnico, predicción ML, análisis de sentimiento y paper trading. Disponible como CLI interactiva y como dashboard web.
+
+> Migrado y completado a partir de `Agente-IA-Financiero`. El proyecto original en `Documents/Agente-IA-Financiero/` se mantiene intacto (no se borró ni modificó) — esta es una copia extendida con noticias multi-fuente, noticias bursátiles y base histórica de 10 años.
 
 ## Características
 
@@ -8,6 +10,9 @@ Agente de análisis financiero impulsado por **Claude (Anthropic)** con capacida
 - **Análisis técnico** — RSI, MACD, Bollinger Bands, EMAs, ATR, señales de trading
 - **Predicción ML** — Gradient Boosting entrenado en tiempo real con features técnicos (7–30 días)
 - **Análisis de sentimiento** — Fear & Greed Index, noticias (CryptoPanic), Reddit, CoinGecko
+- **Noticias crypto multi-fuente** — CryptoPanic + CoinDesk RSS + CoinTelegraph RSS, deduplicadas y ordenadas por fecha
+- **Noticias de mercados bursátiles** — por ticker (Yahoo Finance) y búsquedas generales (Google News RSS)
+- **Base histórica local de hasta 10 años** — SQLite con velas diarias de crypto y acciones, persistidas vía backfill idempotente
 - **Paper trading** — simulación de órdenes con portafolio virtual de $10,000 USDT
 - **Acciones tradicionales** — datos via Yahoo Finance (AAPL, TSLA, SPY, ETFs...)
 - **Order book** — profundidad de mercado y presión compradora/vendedora
@@ -24,11 +29,16 @@ Agente-IA-Financiero/
 ├── connections.json         # Configuración de exchanges y watchlist
 ├── agent/
 │   ├── financial_agent.py   # Agente Claude con agentic loop
-│   ├── tools.py             # Definición de las 14 herramientas
+│   ├── tools.py             # Definición de las 17 herramientas
 │   └── sentiment_analyzer.py# Síntesis de señal IA (COMPRAR/MANTENER/VENDER)
 ├── data/
 │   ├── market_data.py       # Datos OHLCV, ticker, orderbook via CCXT + yfinance
-│   └── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit
+│   ├── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit, noticias crypto multi-fuente
+│   ├── market_news.py       # Noticias bursátiles: por ticker (yfinance) y búsqueda general (Google News RSS)
+│   ├── historical_db.py     # Base SQLite local con OHLCV histórico (hasta 10 años)
+│   └── historical/          # financia.db (gitignored) — se genera con el backfill
+├── scripts/
+│   └── backfill_historical.py # Backfill idempotente de 10 años (stocks + crypto)
 ├── models/
 │   └── predictor.py         # Gradient Boosting + análisis técnico
 └── exchanges/
@@ -50,9 +60,25 @@ Agente-IA-Financiero/
 | `get_stock` | Datos de acciones/ETFs via Yahoo Finance |
 | `analyze_sentiment` | Señal IA sintetizando todas las fuentes |
 | `get_fear_greed` | Fear & Greed Index actual + historial 7 días |
-| `get_news` | Noticias recientes desde CryptoPanic |
+| `get_news` | Noticias crypto multi-fuente (CryptoPanic + CoinDesk + CoinTelegraph) |
 | `get_global_market` | Market cap total, dominancia BTC/ETH |
 | `get_trending` | Criptomonedas en tendencia (CoinGecko) |
+| `get_stock_news` | Noticias recientes de un ticker específico (Yahoo Finance) |
+| `get_market_news` | Noticias generales de mercado por búsqueda libre (Google News RSS) |
+| `get_price_history_db` | Consulta el histórico local de hasta 10 años (crypto/acciones) sin pegarle a la API en vivo |
+
+### Base histórica local (10 años)
+
+`scripts/backfill_historical.py` puebla `data/historical/financia.db` (SQLite, gitignored) con velas diarias:
+
+- **Acciones** (`connections.json["stocks_watchlist"]`): 10 años completos vía `yfinance` — sin limitaciones.
+- **Crypto** (`connections.json["watchlist"]`): backfill paginado vía CCXT sobre el exchange configurado. La cobertura real depende de cuánta historia tenga el exchange para cada par — **no todos los pares tienen 10 años**. Por ejemplo, en Binance, BTC/USDT y ETH/USDT alcanzan ~8.9 años (el exchange abrió en agosto 2017) y SOL/USDT solo ~5.9 años (el token no existía antes de 2020). El script imprime la cobertura real lograda por símbolo al finalizar — no se finge una cobertura de 10 años donde el activo no la tiene.
+
+Es re-ejecutable: usa upsert (`ON CONFLICT ... DO UPDATE`), así que correrlo de nuevo actualiza datos recientes sin duplicar filas.
+
+```bash
+python scripts/backfill_historical.py
+```
 
 ## Requisitos
 
@@ -131,7 +157,7 @@ El dashboard se abre en `http://localhost:8501` con 6 pestañas:
 | **Predicción ML** | Curva de predicción con banda de incertidumbre ± MAPE |
 | **Order Book** | Bids/asks en tiempo real + gráfico de profundidad |
 | **Paper Trading** | Portafolio virtual, ejecución de órdenes, historial |
-| **Sentimiento & Señal** | Fear & Greed, noticias, social, señal IA principal |
+| **Sentimiento & Señal** | Fear & Greed, noticias crypto multi-fuente, noticias bursátiles por ticker, histórico local de 10 años, señal IA principal |
 
 ## Stack tecnológico
 

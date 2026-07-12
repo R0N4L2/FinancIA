@@ -8,11 +8,14 @@ from exchanges.connector import (
     place_paper_order, get_paper_portfolio, get_paper_orders
 )
 from data.sentiment import (
-    get_fear_greed, get_crypto_news, get_global_market, get_trending_coins
+    get_fear_greed, get_crypto_news, get_crypto_news_multi, get_global_market, get_trending_coins
 )
+from data.market_news import get_stock_news, get_market_news
+from data.historical_db import query_ohlcv
 from agent.sentiment_analyzer import analyze_sentiment
 from config import ANTHROPIC_API_KEY, ANTHROPIC_MODEL
 from agent.tools import TOOLS
+import pandas as pd
 
 SYSTEM_PROMPT = """Eres un agente financiero experto especializado en criptomonedas y mercados financieros.
 
@@ -110,7 +113,7 @@ def run_tool(tool_name: str, tool_input: dict) -> str:
             return json.dumps(get_fear_greed(), default=str)
 
         elif tool_name == "get_news":
-            news = get_crypto_news(tool_input["symbol"], tool_input.get("limit", 10))
+            news = get_crypto_news_multi(tool_input["symbol"], tool_input.get("limit", 10))
             return json.dumps({"news": news}, default=str)
 
         elif tool_name == "get_global_market":
@@ -118,6 +121,43 @@ def run_tool(tool_name: str, tool_input: dict) -> str:
 
         elif tool_name == "get_trending":
             return json.dumps({"trending": get_trending_coins()}, default=str)
+
+        elif tool_name == "get_stock_news":
+            news = get_stock_news(tool_input["ticker"], tool_input.get("limit", 10))
+            return json.dumps({"news": news}, default=str)
+
+        elif tool_name == "get_market_news":
+            news = get_market_news(tool_input.get("query", "mercado bursátil"), tool_input.get("limit", 10))
+            return json.dumps({"news": news}, default=str)
+
+        elif tool_name == "get_price_history_db":
+            start_ts = None
+            end_ts = None
+            if tool_input.get("start_date"):
+                start_ts = int(pd.Timestamp(tool_input["start_date"]).timestamp() * 1000)
+            if tool_input.get("end_date"):
+                end_ts = int(pd.Timestamp(tool_input["end_date"]).timestamp() * 1000)
+
+            df = query_ohlcv(
+                tool_input["asset_class"],
+                tool_input["symbol"],
+                tool_input.get("timeframe", "1d"),
+                start_ts,
+                end_ts,
+            )
+            if df.empty:
+                return json.dumps({"error": "Sin datos locales para ese símbolo. Corré scripts/backfill_historical.py primero."})
+
+            summary = {
+                "rows": len(df),
+                "from": str(df["date"].iloc[0]),
+                "to": str(df["date"].iloc[-1]),
+                "last_close": float(df["close"].iloc[-1]),
+                "max_price": float(df["high"].max()),
+                "min_price": float(df["low"].min()),
+                "avg_volume": float(df["volume"].mean()),
+            }
+            return json.dumps(summary, default=str)
 
         return json.dumps({"error": f"Tool desconocida: {tool_name}"})
 

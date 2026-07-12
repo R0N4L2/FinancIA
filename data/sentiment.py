@@ -4,8 +4,20 @@ import httpx
 import json
 from datetime import datetime, timedelta
 from config_loader import CONN
+from data.market_news import _parse_rss
 
 _TIMEOUT = 10
+_HEADERS = {"User-Agent": "Mozilla/5.0 (FinancIA/1.0)"}
+
+_COIN_KEYWORDS = {
+    "BTC": ["bitcoin", "btc"], "ETH": ["ethereum", "eth"], "SOL": ["solana", "sol"],
+    "BNB": ["bnb", "binance coin"], "XRP": ["xrp", "ripple"], "ADA": ["cardano", "ada"],
+}
+
+_CRYPTO_RSS_FEEDS = [
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
+    ("CoinTelegraph", "https://cointelegraph.com/rss"),
+]
 
 
 def get_fear_greed() -> dict:
@@ -62,6 +74,48 @@ def get_crypto_news(symbol: str = "bitcoin", limit: int = 20) -> list[dict]:
         return news
     except Exception as e:
         return [{"error": str(e)}]
+
+
+def get_crypto_news_multi(symbol: str = "bitcoin", limit: int = 20) -> list[dict]:
+    """Noticias crypto combinando CryptoPanic + CoinDesk RSS + CoinTelegraph RSS, sin API key."""
+    base = symbol.split("/")[0].upper() if "/" in symbol else symbol.upper()
+    keywords = _COIN_KEYWORDS.get(base, [base.lower()])
+
+    combined = []
+    try:
+        combined.extend(get_crypto_news(symbol, limit))
+    except Exception as e:
+        combined.append({"error": str(e), "source": "CryptoPanic"})
+
+    for feed_name, feed_url in _CRYPTO_RSS_FEEDS:
+        try:
+            r = httpx.get(feed_url, headers=_HEADERS, timeout=_TIMEOUT, follow_redirects=True)
+            for item in _parse_rss(r.text, limit=50):
+                title_lower = item["title"].lower()
+                if any(kw in title_lower for kw in keywords):
+                    item["source"] = item.get("source") or feed_name
+                    combined.append(item)
+        except Exception as e:
+            combined.append({"error": str(e), "source": feed_name})
+
+    seen_titles = set()
+    deduped = []
+    for item in combined:
+        if "error" in item:
+            continue
+        key = item.get("title", "").strip().lower()
+        if key and key not in seen_titles:
+            seen_titles.add(key)
+            deduped.append(item)
+
+    def _sort_key(item: dict) -> datetime:
+        try:
+            return datetime.fromisoformat(item.get("published", "").replace("Z", "+00:00"))
+        except Exception:
+            return datetime.min
+
+    deduped.sort(key=_sort_key, reverse=True)
+    return deduped[:limit] if deduped else combined[:limit]
 
 
 def get_coingecko_sentiment(coin_id: str = "bitcoin") -> dict:

@@ -156,4 +156,42 @@ TOOLS = [
             "properties": {},
         },
     },
+    {
+        "name": "get_stock_news",
+        "description": "Obtiene noticias recientes de una acción o ETF específico (ej: AAPL, TSLA) desde Yahoo Finance.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "ticker": {"type": "string", "description": "Símbolo bursátil: AAPL, TSLA, SPY"},
+                "limit": {"type": "integer", "default": 10},
+            },
+            "required": ["ticker"],
+        },
+    },
+    {
+        "name": "get_market_news",
+        "description": "Obtiene noticias generales de mercados financieros vía Google News RSS. Sirve para cualquier búsqueda: un índice (S&P 500), un sector, un ticker o un tema macro.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Término de búsqueda, ej: 'S&P 500', 'Federal Reserve interest rates'", "default": "mercado bursátil"},
+                "limit": {"type": "integer", "default": 10},
+            },
+        },
+    },
+    {
+        "name": "get_price_history_db",
+        "description": "Consulta el histórico local de precios (hasta 10 años, crypto y acciones) guardado en la base de datos SQLite, en vez de pedirlo en vivo al exchange/Yahoo Finance. Útil para rangos largos que la API en vivo no cubre bien. Requiere haber corrido el backfill previamente.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "asset_class": {"type": "string", "enum": ["crypto", "stock"], "description": "Clase de activo"},
+                "symbol": {"type": "string", "description": "Símbolo: BTC/USDT para crypto, AAPL para acciones"},
+                "timeframe": {"type": "string", "default": "1d"},
+                "start_date": {"type": "string", "description": "Fecha inicio ISO (YYYY-MM-DD), opcional"},
+                "end_date": {"type": "string", "description": "Fecha fin ISO (YYYY-MM-DD), opcional"},
+            },
+            "required": ["asset_class", "symbol"],
+        },
+    },
 ]
