@@ -27,6 +27,23 @@ CREATE TABLE IF NOT EXISTS ohlcv (
     PRIMARY KEY (asset_class, symbol, timeframe, ts)
 );
 CREATE INDEX IF NOT EXISTS idx_ohlcv_lookup ON ohlcv (asset_class, symbol, timeframe, ts);
+
+CREATE TABLE IF NOT EXISTS predictions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    asset_class TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    horizon_days INTEGER NOT NULL,
+    last_price REAL NOT NULL,
+    predicted_price REAL NOT NULL,
+    direction TEXT NOT NULL,
+    expected_change_pct REAL NOT NULL,
+    model_mape_pct REAL,
+    target_date TEXT NOT NULL,
+    actual_price REAL,
+    evaluated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_predictions_pending ON predictions (target_date, actual_price);
 """
 
 
@@ -115,6 +132,19 @@ def query_ohlcv(asset_class: str, symbol: str, timeframe: str = "1d",
     return df
 
 
+def get_last_ts(asset_class: str, symbol: str, timeframe: str = "1d") -> int | None:
+    """Último timestamp (ms) guardado para ese símbolo, o None si no hay datos aún."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT MAX(ts) FROM ohlcv WHERE asset_class=? AND symbol=? AND timeframe=?",
+            (asset_class, symbol, timeframe),
+        ).fetchone()
+    finally:
+        conn.close()
+    return row[0] if row and row[0] is not None else None
+
+
 def coverage_report() -> pd.DataFrame:
     """Cobertura real por símbolo: fecha más antigua, más reciente, y cantidad de velas."""
     conn = get_connection()
@@ -135,3 +165,103 @@ def coverage_report() -> pd.DataFrame:
         df["newest_date"] = pd.to_datetime(df["max_ts"], unit="ms", utc=True).dt.date
         df["years_covered"] = ((df["max_ts"] - df["min_ts"]) / (1000 * 60 * 60 * 24 * 365.25)).round(1)
     return df
+
+
+def log_prediction(asset_class: str, symbol: str, horizon_days: int, last_price: float,
+                    predicted_price: float, direction: str, expected_change_pct: float,
+                    model_mape_pct: float | None, created_at: "pd.Timestamp" = None) -> int:
+    """Guarda una predicción del modelo ML para poder comparar contra el precio real más adelante."""
+    created = created_at if created_at is not None else pd.Timestamp.now("UTC")
+    target = created + pd.Timedelta(days=horizon_days)
+
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            """INSERT INTO predictions
+               (created_at, asset_class, symbol, horizon_days, last_price, predicted_price,
+                direction, expected_change_pct, model_mape_pct, target_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (created.isoformat(), asset_class, symbol, horizon_days, last_price, predicted_price,
+             direction, expected_change_pct, model_mape_pct, target.date().isoformat()),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def get_pending_predictions(as_of: "pd.Timestamp" = None) -> pd.DataFrame:
+    """Predicciones cuyo target_date ya llegó pero todavía no tienen actual_price."""
+    cutoff = (as_of if as_of is not None else pd.Timestamp.now("UTC")).date().isoformat()
+    conn = get_connection()
+    try:
+        df = pd.read_sql(
+            "SELECT * FROM predictions WHERE actual_price IS NULL AND target_date <= ?",
+            conn, params=[cutoff],
+        )
+    finally:
+        conn.close()
+    return df
+
+
+def fill_actual(prediction_id: int, actual_price: float) -> None:
+    """Completa el precio real observado para una predicción ya vencida."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE predictions SET actual_price=?, evaluated_at=? WHERE id=?",
+            (actual_price, pd.Timestamp.now("UTC").isoformat(), prediction_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_predictions(asset_class: str | None = None, symbol: str | None = None) -> pd.DataFrame:
+    """Todas las predicciones (evaluadas o no) de un símbolo, para graficar predicho vs. real."""
+    conn = get_connection()
+    try:
+        query = "SELECT * FROM predictions WHERE 1=1"
+        params: list = []
+        if asset_class:
+            query += " AND asset_class = ?"
+            params.append(asset_class)
+        if symbol:
+            query += " AND symbol = ?"
+            params.append(symbol)
+        query += " ORDER BY created_at ASC"
+        df = pd.read_sql(query, conn, params=params)
+    finally:
+        conn.close()
+    return df
+
+
+def predictions_kpis(asset_class: str | None = None) -> pd.DataFrame:
+    """KPIs agregados por símbolo sobre predicciones ya evaluadas: error % promedio y acierto de dirección."""
+    conn = get_connection()
+    try:
+        query = "SELECT * FROM predictions WHERE actual_price IS NOT NULL"
+        params = []
+        if asset_class:
+            query += " AND asset_class = ?"
+            params.append(asset_class)
+        df = pd.read_sql(query, conn, params=params)
+    finally:
+        conn.close()
+
+    if df.empty:
+        return df
+
+    df["abs_pct_error"] = ((df["predicted_price"] - df["actual_price"]).abs() / df["actual_price"]) * 100
+    df["actual_direction"] = df.apply(
+        lambda r: "bullish" if r["actual_price"] > r["last_price"] else "bearish", axis=1
+    )
+    df["direction_correct"] = df["direction"] == df["actual_direction"]
+
+    summary = df.groupby(["asset_class", "symbol"]).agg(
+        n_predictions=("id", "count"),
+        avg_abs_pct_error=("abs_pct_error", "mean"),
+        direction_accuracy_pct=("direction_correct", lambda s: round(s.mean() * 100, 1)),
+    ).reset_index()
+    summary["avg_abs_pct_error"] = summary["avg_abs_pct_error"].round(2)
+    return summary

@@ -35,12 +35,18 @@ Agente-IA-Financiero/
 │   ├── market_data.py       # Datos OHLCV, ticker, orderbook via CCXT + yfinance
 │   ├── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit, noticias crypto multi-fuente
 │   ├── market_news.py       # Noticias bursátiles: por ticker (yfinance) y búsqueda general (Google News RSS)
-│   ├── historical_db.py     # Base SQLite local con OHLCV histórico (hasta 10 años)
+│   ├── historical_db.py     # Base SQLite local: OHLCV histórico + tracking de predicciones
 │   └── historical/          # financia.db (gitignored) — se genera con el backfill
 ├── scripts/
-│   └── backfill_historical.py # Backfill idempotente de 10 años (stocks + crypto)
+│   ├── backfill_historical.py # Backfill incremental de 10 años (stocks + crypto)
+│   ├── log_predictions.py     # Corre el modelo ML diario y loguea la predicción
+│   ├── evaluate_predictions.py# Completa el precio real y calcula KPIs de acierto
+│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + log + evaluate)
 ├── models/
 │   └── predictor.py         # Gradient Boosting + análisis técnico
+├── utils/
+│   └── logging_config.py    # Logging compartido para corridas desatendidas (logs/financia.log)
+├── tests/                   # Suite pytest (historical_db, market_news, sentiment, run_tool)
 └── exchanges/
     └── connector.py         # Motor de paper trading
 ```
@@ -74,11 +80,39 @@ Agente-IA-Financiero/
 - **Acciones** (`connections.json["stocks_watchlist"]`): 10 años completos vía `yfinance` — sin limitaciones.
 - **Crypto** (`connections.json["watchlist"]`): backfill paginado vía CCXT sobre el exchange configurado. La cobertura real depende de cuánta historia tenga el exchange para cada par — **no todos los pares tienen 10 años**. Por ejemplo, en Binance, BTC/USDT y ETH/USDT alcanzan ~8.9 años (el exchange abrió en agosto 2017) y SOL/USDT solo ~5.9 años (el token no existía antes de 2020). El script imprime la cobertura real lograda por símbolo al finalizar — no se finge una cobertura de 10 años donde el activo no la tiene.
 
-Es re-ejecutable: usa upsert (`ON CONFLICT ... DO UPDATE`), así que correrlo de nuevo actualiza datos recientes sin duplicar filas.
+Es re-ejecutable e incremental: usa upsert (`ON CONFLICT ... DO UPDATE`) y `get_last_ts()` para retomar desde la última vela guardada, así que correrlo de nuevo solo trae velas nuevas sin duplicar filas ni re-descargar todo el histórico.
 
 ```bash
 python scripts/backfill_historical.py
 ```
+
+### Tracking de predicciones y KPIs de acierto
+
+Además del histórico de precios, `data/historical_db.py` guarda cada predicción del modelo ML en la tabla `predictions` (símbolo, horizonte, precio al momento de predecir, precio predicho, dirección esperada) para poder compararla más adelante contra lo que realmente pasó:
+
+- **`scripts/log_predictions.py`** — corre `predict_future` sobre el histórico local (sin gastar tokens de Claude) para todo el watchlist (crypto + acciones) y loguea una predicción por símbolo.
+- **`scripts/evaluate_predictions.py`** — busca predicciones cuyo `target_date` ya llegó, completa el precio real desde el histórico local y calcula el error.
+- **`predictions_kpis()`** — agrega, por símbolo, `n_predictions`, `direction_accuracy_pct` (% de aciertos en la dirección bullish/bearish) y `avg_abs_pct_error` (error porcentual absoluto promedio).
+
+Estos KPIs se ven en la pestaña **🎯 Predicciones & KPIs** del dashboard (ver más abajo).
+
+```bash
+python scripts/log_predictions.py
+python scripts/evaluate_predictions.py
+```
+
+### Automatización con Task Scheduler (Windows)
+
+`scripts/daily_run.bat` encadena backfill → log de predicciones → evaluación, activando el venv del proyecto. Para correrlo todos los días automáticamente:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "E:\Agentes\FinancIA\scripts\daily_run.bat" -WorkingDirectory "E:\Agentes\FinancIA"
+$trigger = New-ScheduledTaskTrigger -Daily -At 8:00AM
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd
+Register-ScheduledTask -TaskName "FinancIA_DailyRun" -Action $action -Trigger $trigger -Settings $settings -Force
+```
+
+Los logs de cada corrida quedan en `logs/financia.log` (vía `utils/logging_config.py`).
 
 ## Requisitos
 
@@ -148,7 +182,7 @@ Analiza el precio de AAPL (Apple)
 streamlit run dashboard.py
 ```
 
-El dashboard se abre en `http://localhost:8501` con 6 pestañas:
+El dashboard se abre en `http://localhost:8501` con 7 pestañas:
 
 | Pestaña | Contenido |
 |---|---|
@@ -158,6 +192,18 @@ El dashboard se abre en `http://localhost:8501` con 6 pestañas:
 | **Order Book** | Bids/asks en tiempo real + gráfico de profundidad |
 | **Paper Trading** | Portafolio virtual, ejecución de órdenes, historial |
 | **Sentimiento & Señal** | Fear & Greed, noticias crypto multi-fuente, noticias bursátiles por ticker, histórico local de 10 años, señal IA principal |
+| **🎯 Predicciones & KPIs** | Tabla de KPIs de acierto por símbolo (dirección, error % promedio) + gráfico predicho vs. real por símbolo, alimentado por `log_predictions.py`/`evaluate_predictions.py` |
+
+## Tests
+
+Suite pytest (aislada — no toca `data/historical/financia.db` real ni hace llamadas de red):
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), `data/market_news.py` (parseo de RSS), `data/sentiment.py` (dedup/orden/filtrado de noticias multi-fuente) y `agent/financial_agent.py::run_tool` (dispatcher de herramientas).
 
 ## Stack tecnológico
 

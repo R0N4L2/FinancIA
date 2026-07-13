@@ -22,7 +22,7 @@ from data.sentiment import (
     get_reddit_sentiment, get_global_market, get_trending_coins,
 )
 from data.market_news import get_stock_news
-from data.historical_db import query_ohlcv
+from data.historical_db import query_ohlcv, get_predictions, predictions_kpis
 from agent.sentiment_analyzer import analyze_sentiment
 
 # ── Configuración página ──────────────────────────────────────────────────────
@@ -148,13 +148,22 @@ def cached_trending():
 def cached_full_sentiment(symbol, exchange):
     return analyze_sentiment(symbol, exchange)
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+@st.cache_data(ttl=300)
+def cached_predictions(asset_class, sym):
+    return get_predictions(asset_class, sym)
+
+@st.cache_data(ttl=300)
+def cached_predictions_kpis(asset_class):
+    return predictions_kpis(asset_class)
+
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
     "📈 Precio & Velas",
     "🔬 Análisis Técnico",
     "🤖 Predicción ML",
     "📚 Order Book",
     "💼 Paper Trading",
     "🧠 Sentimiento & Señal",
+    "🎯 Predicciones & KPIs",
 ])
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -864,3 +873,86 @@ with tab6:
                 st.error(f"Error generando señal: {e}")
     else:
         st.info("Pulsa el botón para que Claude analice todas las fuentes y genere una señal de trading.")
+
+with tab7:
+    st.markdown("### 🎯 Predicciones & KPIs")
+    st.caption(
+        "Seguimiento de las predicciones diarias del modelo ML (`scripts/log_predictions.py`) "
+        "vs. precio real (`scripts/evaluate_predictions.py`)."
+    )
+
+    kcol1, _ = st.columns(2)
+    kpi_asset_class = kcol1.selectbox("Clase de activo (KPIs)", options=["Todas", "crypto", "stock"], key="kpi_asset_class")
+    filter_class = None if kpi_asset_class == "Todas" else kpi_asset_class
+
+    try:
+        kpis_df = cached_predictions_kpis(filter_class)
+        if kpis_df.empty:
+            st.info(
+                "Todavía no hay predicciones evaluadas. Corré `scripts/log_predictions.py` y esperá a que "
+                "venza el horizonte (por defecto 7 días), luego `scripts/evaluate_predictions.py`."
+            )
+        else:
+            st.markdown("#### 📊 KPIs por símbolo")
+            st.dataframe(kpis_df, use_container_width=True, hide_index=True)
+    except Exception as e:
+        st.error(f"Error cargando KPIs: {e}")
+
+    st.markdown("---")
+
+    st.markdown("#### 📉 Predicho vs. Real")
+    pcol1, pcol2 = st.columns(2)
+    pred_asset_class = pcol1.selectbox("Clase de activo", options=["crypto", "stock"], key="pred_chart_asset_class")
+    pred_options = get_watchlist(CONN) if pred_asset_class == "crypto" else CONN.get("stocks_watchlist", [])
+    pred_symbol = pcol2.selectbox("Símbolo", options=pred_options, key="pred_chart_symbol")
+
+    try:
+        preds_df = cached_predictions(pred_asset_class, pred_symbol)
+        if preds_df.empty:
+            st.info(f"Sin predicciones registradas para {pred_symbol}. Corré `scripts/log_predictions.py` primero.")
+        else:
+            preds_df = preds_df.copy()
+            preds_df["created_at"] = pd.to_datetime(preds_df["created_at"])
+            preds_df["target_date"] = pd.to_datetime(preds_df["target_date"])
+
+            evaluated = preds_df.dropna(subset=["actual_price"])
+            n_pending = len(preds_df) - len(evaluated)
+
+            mcol1, mcol2, mcol3 = st.columns(3)
+            mcol1.metric("🔢 Predicciones totales", len(preds_df))
+            mcol2.metric("✅ Evaluadas", len(evaluated))
+            mcol3.metric("⏳ Pendientes", n_pending)
+
+            fig_pred = go.Figure()
+            fig_pred.add_trace(go.Scatter(
+                x=preds_df["target_date"], y=preds_df["predicted_price"],
+                mode="lines+markers", name="Predicho",
+                line=dict(color="#a78bfa", width=2, dash="dot"),
+            ))
+            if not evaluated.empty:
+                fig_pred.add_trace(go.Scatter(
+                    x=evaluated["target_date"], y=evaluated["actual_price"],
+                    mode="lines+markers", name="Real",
+                    line=dict(color="#64ffda", width=2),
+                ))
+            fig_pred.update_layout(
+                title=f"{pred_symbol} — Predicho vs. Real (horizonte {int(preds_df['horizon_days'].iloc[-1])}d)",
+                template="plotly_dark",
+                paper_bgcolor="#0e1117",
+                plot_bgcolor="#0e1117",
+                height=420,
+                margin=dict(l=10, r=10, t=40, b=10),
+            )
+            fig_pred.update_xaxes(gridcolor="#1e2130", title="Fecha objetivo")
+            fig_pred.update_yaxes(gridcolor="#1e2130", title="Precio")
+            st.plotly_chart(fig_pred, use_container_width=True)
+
+            st.markdown("#### 🗂️ Detalle de predicciones")
+            display_cols = ["created_at", "target_date", "last_price", "predicted_price", "direction",
+                             "expected_change_pct", "actual_price", "model_mape_pct"]
+            st.dataframe(
+                preds_df[display_cols].sort_values("created_at", ascending=False),
+                use_container_width=True, hide_index=True,
+            )
+    except Exception as e:
+        st.error(f"Error cargando predicciones: {e}")
