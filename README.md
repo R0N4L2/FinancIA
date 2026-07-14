@@ -17,7 +17,8 @@ Agente de análisis financiero impulsado por **Claude (Anthropic)** con capacida
 - **Acciones tradicionales** — datos via Yahoo Finance (AAPL, TSLA, SPY, ETFs...)
 - **Order book** — profundidad de mercado y presión compradora/vendedora
 - **Dashboard web (local)** — interfaz Streamlit con gráficos Plotly interactivos
-- **Sync a Supabase** — histórico OHLCV + predicciones se replican a Postgres (Supabase) vía upsert idempotente
+- **KPIs financieros por tipo de activo (capa Gold)** — volatilidad, drawdown, Sharpe, RSI, Beta para todo el watchlist; PER/P-B/ROE/Dividend Yield/EV-EBITDA para acciones; AUM/expense ratio para ETFs; TVL/direcciones activas/oferta circulante on-chain para crypto. Snapshot append-only en cada corrida, para ver su evolución en el tiempo
+- **Sync a Supabase** — histórico OHLCV + predicciones + KPIs se replican a Postgres (Supabase) vía upsert idempotente
 - **Dashboard web (vivo, Vercel)** — Next.js en `web/`, lee de Supabase y se actualiza solo con cada corrida diaria
 
 ## Arquitectura
@@ -37,15 +38,18 @@ Agente-IA-Financiero/
 │   ├── market_data.py       # Datos OHLCV, ticker, orderbook via CCXT + yfinance
 │   ├── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit, noticias crypto multi-fuente
 │   ├── market_news.py       # Noticias bursátiles: por ticker (yfinance) y búsqueda general (Google News RSS)
-│   ├── historical_db.py     # Base SQLite local: OHLCV histórico + tracking de predicciones
+│   ├── historical_db.py     # Base SQLite local: OHLCV histórico + tracking de predicciones + KPIs (capa Gold)
 │   ├── historical/          # financia.db (gitignored) — se genera con el backfill
+│   ├── asset_types.py       # Clasifica símbolo → 'crypto' | 'stock' | 'etf'
+│   ├── asset_kpis.py        # Cálculo de KPIs universales + fetch de fundamentales/on-chain
 │   └── supabase_sync.py     # Sync SQLite → Supabase (Postgres) vía upsert idempotente
 ├── scripts/
 │   ├── backfill_historical.py # Backfill incremental de 10 años (stocks + crypto)
+│   ├── compute_kpis.py        # Calcula y guarda el snapshot de KPIs (capa Gold) por símbolo
 │   ├── log_predictions.py     # Corre el modelo ML diario y loguea la predicción
 │   ├── evaluate_predictions.py# Completa el precio real y calcula KPIs de acierto
-│   ├── sync_supabase.py       # Sube ohlcv + predictions a Supabase
-│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + log + evaluate + sync)
+│   ├── sync_supabase.py       # Sube ohlcv + predictions + kpis a Supabase
+│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + kpis + log + evaluate + sync)
 ├── models/
 │   └── predictor.py         # Gradient Boosting + análisis técnico
 ├── utils/
@@ -55,7 +59,7 @@ Agente-IA-Financiero/
 │   └── connector.py         # Motor de paper trading
 └── web/                     # Dashboard Next.js — lee de Supabase, se despliega en Vercel
     ├── app/page.tsx          # Server Component: lista de símbolos vía RPC distinct_symbols()
-    ├── components/Dashboard.tsx # Client Component: selector + gráfico (recharts) + KPIs + tabla
+    ├── components/Dashboard.tsx # Client Component: selector + badge de tipo de activo + gráfico (recharts) + KPIs financieros + tabla
     └── lib/supabase.ts       # Cliente supabase-js (anon key, solo lectura)
 ```
 
@@ -109,6 +113,31 @@ python scripts/log_predictions.py
 python scripts/evaluate_predictions.py
 ```
 
+### KPIs financieros por tipo de activo (capa Gold)
+
+Siguiendo un esquema tipo medallón (Bronze/Silver = `ohlcv`/`predictions` deduplicadas vía upsert; Gold = `kpis`), `scripts/compute_kpis.py` calcula un snapshot de KPIs financieros por símbolo en cada corrida y lo guarda en la tabla **append-only** `kpis` (nunca se sobreescribe una fila vieja). Como cada fila queda con su `computed_at`, la evolución de un KPI corrida a corrida sale directo de leer su historial ordenado por fecha (`get_kpi_history()`) — no hace falta lógica especial de "delta contra la corrida anterior".
+
+`data/asset_types.py::classify_asset_type()` primero determina si un símbolo es `crypto`, `stock` o `etf` (via `connections.json["etf_tickers"]`, hoy `SPY`/`QQQ`), para saber qué KPIs le aplican:
+
+| Categoría | KPIs | Fuente |
+|---|---|---|
+| Universales (todos) | Volatilidad anualizada, Drawdown máximo, Sharpe Ratio (risk-free = 0%), RSI(14), Rango diario (High-Low), Beta (vs. BTC/USDT para crypto, vs. SPY para acciones/ETFs) | Histórico OHLCV local |
+| Acciones | PER, P/B, ROE, Dividend Yield, EV/EBITDA | `yfinance` (`.info`) |
+| ETFs | AUM, Expense Ratio (TER) | `yfinance` (`.info`) |
+| Crypto on-chain | TVL de la chain, Direcciones activas diarias (**solo BTC**), Oferta circulante | DefiLlama / blockchain.info / CoinGecko — todas gratis, sin API key |
+
+**KPIs de la lista original que se omiten deliberadamente** (no hay fuente gratuita que respete su definición real — se prefiere omitir antes que aproximar/fabricar un valor):
+
+- **MVRV, NVT** (cripto): requieren "realized cap" y volumen on-chain en USD, solo disponibles en proveedores de pago (Glassnode, CoinMetrics Pro).
+- **Tracking Error, Premium/Discount a NAV** (ETFs): requieren un feed de NAV/índice de referencia que el proyecto no tiene.
+- **Todos los KPIs de Bonos, Opciones y Forex**: no aplican — el watchlist actual no incluye bonos, derivados ni pares de divisas.
+
+```bash
+python scripts/compute_kpis.py
+```
+
+El dashboard (`web/components/Dashboard.tsx`) muestra el último snapshot de cada KPI agrupado por categoría, junto con un indicador ▲/▼ comparando contra el snapshot anterior — solo se muestran los KPIs que realmente existen para el símbolo seleccionado.
+
 ### Automatización con Task Scheduler (Windows)
 
 `scripts/daily_run.bat` encadena backfill → log de predicciones → evaluación, activando el venv del proyecto. Para correrlo todos los días automáticamente:
@@ -124,7 +153,7 @@ Los logs de cada corrida quedan en `logs/financia.log` (vía `utils/logging_conf
 
 ## Sync a Supabase + dashboard vivo en Vercel
 
-La base local (SQLite) sigue siendo la fuente de verdad. `scripts/sync_supabase.py` empuja `ohlcv` y `predictions` a un proyecto Supabase (Postgres) vía upsert, y el dashboard Next.js en `web/` lee de ahí — así los datos y gráficos quedan disponibles en un link público, actualizándose solo con cada `daily_run.bat`.
+La base local (SQLite) sigue siendo la fuente de verdad. `scripts/sync_supabase.py` empuja `ohlcv`, `predictions` y `kpis` a un proyecto Supabase (Postgres) vía upsert (en el caso de `kpis`, `ON CONFLICT DO NOTHING` — son snapshots inmutables), y el dashboard Next.js en `web/` lee de ahí — así los datos y gráficos quedan disponibles en un link público, actualizándose solo con cada `daily_run.bat`.
 
 ### 1. Backend (sync)
 
@@ -135,7 +164,7 @@ La base local (SQLite) sigue siendo la fuente de verdad. `scripts/sync_supabase.
    ```
    Abrir una terminal nueva para que la tome.
 3. `pip install -r requirements.txt` (agrega `psycopg2-binary`).
-4. Correr `python scripts/sync_supabase.py` una vez a mano — crea las tablas (`ohlcv`, `predictions`), la función `distinct_symbols()` y las políticas RLS de solo-lectura, y sincroniza lo que haya en la base local. Ya queda encadenado en `daily_run.bat`.
+4. Correr `python scripts/sync_supabase.py` una vez a mano — crea las tablas (`ohlcv`, `predictions`, `kpis`), la función `distinct_symbols()` y las políticas RLS de solo-lectura, y sincroniza lo que haya en la base local. Ya queda encadenado en `daily_run.bat`.
 
 Las tablas se crean con Row Level Security habilitado y una policy de `SELECT` pública — el dashboard usa la *anon key* (solo lectura); los *writes* solo pasan por la connection string directa (`SUPABASE_DB_URL`), que nunca se expone al frontend.
 

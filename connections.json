@@ -4,6 +4,7 @@
   "predictionDays": 7,
   "watchlist": ["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT", "XRP/USDT", "ADA/USDT"],
   "stocks_watchlist": ["AAPL", "TSLA", "MSFT", "SPY", "QQQ"],
+  "etf_tickers": ["SPY", "QQQ"],
   "exchanges": {
     "binance": {
       "enabled": true,

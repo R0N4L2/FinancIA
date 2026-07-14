@@ -9,7 +9,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from data.supabase_sync import init_schema, sync_ohlcv, sync_predictions
+from data.supabase_sync import init_schema, sync_ohlcv, sync_predictions, sync_kpis
 from utils.logging_config import setup_logging
 
 logger = setup_logging("sync_supabase")
@@ -34,6 +34,12 @@ def main() -> None:
         logger.info(f"  predictions: {n} filas sincronizadas")
     except Exception:
         logger.exception("ERROR sincronizando predictions")
+
+    try:
+        n = sync_kpis()
+        logger.info(f"  kpis: {n} filas sincronizadas")
+    except Exception:
+        logger.exception("ERROR sincronizando kpis")
 
 
 if __name__ == "__main__":

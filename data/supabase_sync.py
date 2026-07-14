@@ -53,6 +53,23 @@ ALTER TABLE predictions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "public read predictions" ON predictions;
 CREATE POLICY "public read predictions" ON predictions FOR SELECT USING (true);
 
+CREATE TABLE IF NOT EXISTS kpis (
+    id BIGINT PRIMARY KEY,
+    computed_at TIMESTAMPTZ NOT NULL,
+    asset_class TEXT NOT NULL,
+    asset_type TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    kpi_name TEXT NOT NULL,
+    kpi_value DOUBLE PRECISION,
+    kpi_unit TEXT,
+    source TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_kpis_lookup ON kpis (asset_class, symbol, kpi_name, computed_at);
+
+ALTER TABLE kpis ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "public read kpis" ON kpis;
+CREATE POLICY "public read kpis" ON kpis FOR SELECT USING (true);
+
 CREATE OR REPLACE FUNCTION distinct_symbols()
 RETURNS TABLE(asset_class text, symbol text) AS $$
     SELECT DISTINCT asset_class, symbol FROM ohlcv ORDER BY asset_class, symbol;
@@ -145,6 +162,40 @@ def sync_predictions() -> int:
                    ON CONFLICT (source_id) DO UPDATE SET
                        actual_price=EXCLUDED.actual_price, evaluated_at=EXCLUDED.evaluated_at,
                        model_mape_pct=EXCLUDED.model_mape_pct""",
+                rows,
+                page_size=1000,
+            )
+        pg_conn.commit()
+    finally:
+        pg_conn.close()
+    return len(rows)
+
+
+def sync_kpis() -> int:
+    """Empuja todos los snapshots de KPIs locales (id de SQLite como id) a Supabase.
+    Append-only: ON CONFLICT DO NOTHING, ya que un snapshot nunca se modifica una vez escrito."""
+    sqlite_conn = get_sqlite_connection()
+    try:
+        df = pd.read_sql(
+            "SELECT id, computed_at, asset_class, asset_type, symbol, kpi_name, kpi_value, kpi_unit, source FROM kpis",
+            sqlite_conn,
+        )
+    finally:
+        sqlite_conn.close()
+
+    if df.empty:
+        return 0
+
+    rows = list(df.itertuples(index=False, name=None))
+
+    pg_conn = get_pg_connection()
+    try:
+        with pg_conn.cursor() as cur:
+            psycopg2.extras.execute_values(
+                cur,
+                """INSERT INTO kpis (id, computed_at, asset_class, asset_type, symbol, kpi_name, kpi_value, kpi_unit, source)
+                   VALUES %s
+                   ON CONFLICT (id) DO NOTHING""",
                 rows,
                 page_size=1000,
             )

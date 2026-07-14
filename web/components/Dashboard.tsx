@@ -10,11 +10,48 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { supabase, type OhlcvRow, type PredictionRow } from "@/lib/supabase";
+import { supabase, type OhlcvRow, type PredictionRow, type KpiRow } from "@/lib/supabase";
 
 type SymbolPair = { asset_class: string; symbol: string };
 
 const MAX_CANDLES = 730; // ~2 años de velas diarias, suficiente para el gráfico sin sobrecargar el cliente
+const MAX_KPI_ROWS = 300; // suficiente para cubrir la corrida actual + varias anteriores por símbolo
+
+const ASSET_TYPE_LABEL: Record<string, string> = {
+  crypto: "Cripto",
+  stock: "Acción",
+  etf: "ETF",
+};
+
+type KpiMeta = { label: string; group: string };
+
+const KPI_META: Record<string, KpiMeta> = {
+  volatility_annualized_pct: { label: "Volatilidad anualizada", group: "Universales" },
+  max_drawdown_pct: { label: "Drawdown máximo", group: "Universales" },
+  sharpe_ratio: { label: "Sharpe Ratio", group: "Universales" },
+  rsi_14: { label: "RSI (14)", group: "Universales" },
+  daily_range_pct: { label: "Rango diario (High-Low)", group: "Universales" },
+  beta: { label: "Beta", group: "Universales" },
+  per: { label: "PER", group: "Fundamentales" },
+  pb_ratio: { label: "P/B", group: "Fundamentales" },
+  roe_pct: { label: "ROE", group: "Fundamentales" },
+  dividend_yield_pct: { label: "Dividend Yield", group: "Fundamentales" },
+  ev_ebitda: { label: "EV/EBITDA", group: "Fundamentales" },
+  etf_aum_usd: { label: "AUM", group: "Fundamentales" },
+  etf_expense_ratio_pct: { label: "Expense Ratio (TER)", group: "Fundamentales" },
+  tvl_usd: { label: "TVL", group: "On-chain" },
+  active_addresses: { label: "Direcciones activas (BTC)", group: "On-chain" },
+  circulating_supply: { label: "Oferta circulante", group: "On-chain" },
+};
+
+const GROUP_ORDER = ["Universales", "Fundamentales", "On-chain"];
+
+function formatKpiValue(value: number, unit: string | null): string {
+  if (unit === "%") return `${value.toFixed(2)}%`;
+  if (unit === "usd") return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  if (unit === "count") return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return value.toFixed(2);
+}
 
 function keyOf(p: SymbolPair) {
   return `${p.asset_class}::${p.symbol}`;
@@ -24,6 +61,7 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
   const [selected, setSelected] = useState<SymbolPair>(symbols[0]);
   const [ohlcv, setOhlcv] = useState<OhlcvRow[]>([]);
   const [predictions, setPredictions] = useState<PredictionRow[]>([]);
+  const [kpiRows, setKpiRows] = useState<KpiRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,7 +69,7 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
     setLoading(true);
 
     async function load() {
-      const [ohlcvRes, predRes] = await Promise.all([
+      const [ohlcvRes, predRes, kpiRes] = await Promise.all([
         supabase
           .from("ohlcv")
           .select("asset_class, symbol, timeframe, ts, open, high, low, close, volume, source")
@@ -47,15 +85,24 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
           .eq("symbol", selected.symbol)
           .order("created_at", { ascending: false })
           .limit(50),
+        supabase
+          .from("kpis")
+          .select("*")
+          .eq("asset_class", selected.asset_class)
+          .eq("symbol", selected.symbol)
+          .order("computed_at", { ascending: false })
+          .limit(MAX_KPI_ROWS),
       ]);
 
       if (cancelled) return;
 
       if (ohlcvRes.error) console.error("Error cargando ohlcv:", ohlcvRes.error.message);
       if (predRes.error) console.error("Error cargando predictions:", predRes.error.message);
+      if (kpiRes.error) console.error("Error cargando kpis:", kpiRes.error.message);
 
       setOhlcv((ohlcvRes.data ?? []).slice().reverse());
       setPredictions(predRes.data ?? []);
+      setKpiRows(kpiRes.data ?? []);
       setLoading(false);
     }
 
@@ -74,7 +121,7 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
     [ohlcv]
   );
 
-  const kpis = useMemo(() => {
+  const predKpis = useMemo(() => {
     const evaluated = predictions.filter((p) => p.actual_price !== null);
     if (evaluated.length === 0) return null;
 
@@ -94,6 +141,38 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
       directionAccuracyPct: ((correct / evaluated.length) * 100).toFixed(1),
     };
   }, [predictions]);
+
+  const assetKpiGroups = useMemo(() => {
+    const byName = new Map<string, KpiRow[]>();
+    for (const row of kpiRows) {
+      const arr = byName.get(row.kpi_name) ?? [];
+      arr.push(row);
+      byName.set(row.kpi_name, arr);
+    }
+
+    const groups = new Map<string, { name: string; label: string; value: number; unit: string | null; delta: number | null }[]>();
+    for (const [name, rows] of byName) {
+      // rows viene ordenado desc por computed_at (la query ya trae ese orden).
+      const latest = rows[0];
+      if (latest.kpi_value === null) continue;
+      const previous = rows.find((r) => r.computed_at !== latest.computed_at && r.kpi_value !== null);
+      const meta = KPI_META[name] ?? { label: name, group: "Otros" };
+      const item = {
+        name,
+        label: meta.label,
+        value: latest.kpi_value,
+        unit: latest.kpi_unit,
+        delta: previous && previous.kpi_value !== null ? latest.kpi_value - previous.kpi_value : null,
+      };
+      const arr = groups.get(meta.group) ?? [];
+      arr.push(item);
+      groups.set(meta.group, arr);
+    }
+    for (const arr of groups.values()) arr.sort((a, b) => a.label.localeCompare(b.label));
+    return groups;
+  }, [kpiRows]);
+
+  const assetTypeLabel = kpiRows[0] ? ASSET_TYPE_LABEL[kpiRows[0].asset_type] ?? kpiRows[0].asset_type : null;
 
   return (
     <div>
@@ -115,24 +194,61 @@ export default function Dashboard({ symbols }: { symbols: SymbolPair[] }) {
             </option>
           ))}
         </select>
+        {assetTypeLabel && (
+          <>
+            {" "}
+            <span className="badge">{assetTypeLabel}</span>
+          </>
+        )}
       </div>
 
-      {kpis && (
+      {predKpis && (
         <div className="kpi-grid">
           <div className="kpi">
             <div className="label">Predicciones evaluadas</div>
-            <div className="value">{kpis.nPredictions}</div>
+            <div className="value">{predKpis.nPredictions}</div>
           </div>
           <div className="kpi">
             <div className="label">Error % promedio</div>
-            <div className="value">{kpis.avgAbsPctError}%</div>
+            <div className="value">{predKpis.avgAbsPctError}%</div>
           </div>
           <div className="kpi">
             <div className="label">Acierto de dirección</div>
-            <div className="value">{kpis.directionAccuracyPct}%</div>
+            <div className="value">{predKpis.directionAccuracyPct}%</div>
           </div>
         </div>
       )}
+
+      <div className="card">
+        <h3>KPIs financieros — {selected.symbol}</h3>
+        {assetKpiGroups.size === 0 ? (
+          <p className="muted">
+            Sin KPIs sincronizados todavía para este símbolo. Se calculan en cada corrida de scripts/compute_kpis.py.
+          </p>
+        ) : (
+          GROUP_ORDER.filter((g) => assetKpiGroups.has(g)).map((group) => (
+            <div key={group}>
+              <h4 className="muted">{group}</h4>
+              <div className="kpi-grid">
+                {assetKpiGroups.get(group)!.map((item) => (
+                  <div className="kpi" key={item.name}>
+                    <div className="label">{item.label}</div>
+                    <div className="value">
+                      {formatKpiValue(item.value, item.unit)}
+                      {item.delta !== null && (
+                        <span className={item.delta > 0 ? "bullish" : item.delta < 0 ? "bearish" : "muted"}>
+                          {" "}
+                          {item.delta > 0 ? "▲" : item.delta < 0 ? "▼" : "="}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
 
       <div className="card">
         <h3>Precio de cierre — {selected.symbol}</h3>

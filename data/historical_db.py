@@ -44,6 +44,19 @@ CREATE TABLE IF NOT EXISTS predictions (
     evaluated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_predictions_pending ON predictions (target_date, actual_price);
+
+CREATE TABLE IF NOT EXISTS kpis (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    computed_at TEXT NOT NULL,
+    asset_class TEXT NOT NULL,
+    asset_type TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    kpi_name TEXT NOT NULL,
+    kpi_value REAL,
+    kpi_unit TEXT,
+    source TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_kpis_lookup ON kpis (asset_class, symbol, kpi_name, computed_at);
 """
 
 
@@ -265,3 +278,57 @@ def predictions_kpis(asset_class: str | None = None) -> pd.DataFrame:
     ).reset_index()
     summary["avg_abs_pct_error"] = summary["avg_abs_pct_error"].round(2)
     return summary
+
+
+def save_kpis(rows: list[dict]) -> int:
+    """Inserta un snapshot de KPIs (append-only, nunca actualiza filas viejas).
+    Cada dict: {computed_at, asset_class, asset_type, symbol, kpi_name, kpi_value, kpi_unit, source}."""
+    if not rows:
+        return 0
+
+    conn = get_connection()
+    try:
+        conn.executemany(
+            """INSERT INTO kpis (computed_at, asset_class, asset_type, symbol, kpi_name, kpi_value, kpi_unit, source)
+               VALUES (:computed_at, :asset_class, :asset_type, :symbol, :kpi_name, :kpi_value, :kpi_unit, :source)""",
+            rows,
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return len(rows)
+
+
+def get_latest_kpis(asset_class: str, symbol: str) -> pd.DataFrame:
+    """Último valor de cada kpi_name para un símbolo (el snapshot más reciente por KPI)."""
+    conn = get_connection()
+    try:
+        df = pd.read_sql(
+            """SELECT k.* FROM kpis k
+               INNER JOIN (
+                   SELECT kpi_name, MAX(computed_at) AS max_computed_at
+                   FROM kpis WHERE asset_class=? AND symbol=?
+                   GROUP BY kpi_name
+               ) latest ON k.kpi_name = latest.kpi_name AND k.computed_at = latest.max_computed_at
+               WHERE k.asset_class=? AND k.symbol=?
+               ORDER BY k.kpi_name""",
+            conn, params=[asset_class, symbol, asset_class, symbol],
+        )
+    finally:
+        conn.close()
+    return df
+
+
+def get_kpi_history(asset_class: str, symbol: str, kpi_name: str) -> pd.DataFrame:
+    """Serie de tiempo completa de un KPI puntual, para ver su evolución corrida a corrida."""
+    conn = get_connection()
+    try:
+        df = pd.read_sql(
+            """SELECT computed_at, kpi_value, kpi_unit, source FROM kpis
+               WHERE asset_class=? AND symbol=? AND kpi_name=?
+               ORDER BY computed_at ASC""",
+            conn, params=[asset_class, symbol, kpi_name],
+        )
+    finally:
+        conn.close()
+    return df

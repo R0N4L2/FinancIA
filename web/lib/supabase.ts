@@ -36,3 +36,15 @@ export type PredictionRow = {
   actual_price: number | null;
   evaluated_at: string | null;
 };
+
+export type KpiRow = {
+  id: number;
+  computed_at: string;
+  asset_class: string;
+  asset_type: string;
+  symbol: string;
+  kpi_name: string;
+  kpi_value: number | null;
+  kpi_unit: string | null;
+  source: string;
+};
