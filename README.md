@@ -16,7 +16,9 @@ Agente de análisis financiero impulsado por **Claude (Anthropic)** con capacida
 - **Paper trading** — simulación de órdenes con portafolio virtual de $10,000 USDT
 - **Acciones tradicionales** — datos via Yahoo Finance (AAPL, TSLA, SPY, ETFs...)
 - **Order book** — profundidad de mercado y presión compradora/vendedora
-- **Dashboard web** — interfaz Streamlit con gráficos Plotly interactivos
+- **Dashboard web (local)** — interfaz Streamlit con gráficos Plotly interactivos
+- **Sync a Supabase** — histórico OHLCV + predicciones se replican a Postgres (Supabase) vía upsert idempotente
+- **Dashboard web (vivo, Vercel)** — Next.js en `web/`, lee de Supabase y se actualiza solo con cada corrida diaria
 
 ## Arquitectura
 
@@ -36,19 +38,25 @@ Agente-IA-Financiero/
 │   ├── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit, noticias crypto multi-fuente
 │   ├── market_news.py       # Noticias bursátiles: por ticker (yfinance) y búsqueda general (Google News RSS)
 │   ├── historical_db.py     # Base SQLite local: OHLCV histórico + tracking de predicciones
-│   └── historical/          # financia.db (gitignored) — se genera con el backfill
+│   ├── historical/          # financia.db (gitignored) — se genera con el backfill
+│   └── supabase_sync.py     # Sync SQLite → Supabase (Postgres) vía upsert idempotente
 ├── scripts/
 │   ├── backfill_historical.py # Backfill incremental de 10 años (stocks + crypto)
 │   ├── log_predictions.py     # Corre el modelo ML diario y loguea la predicción
 │   ├── evaluate_predictions.py# Completa el precio real y calcula KPIs de acierto
-│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + log + evaluate)
+│   ├── sync_supabase.py       # Sube ohlcv + predictions a Supabase
+│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + log + evaluate + sync)
 ├── models/
 │   └── predictor.py         # Gradient Boosting + análisis técnico
 ├── utils/
 │   └── logging_config.py    # Logging compartido para corridas desatendidas (logs/financia.log)
 ├── tests/                   # Suite pytest (historical_db, market_news, sentiment, run_tool)
-└── exchanges/
-    └── connector.py         # Motor de paper trading
+├── exchanges/
+│   └── connector.py         # Motor de paper trading
+└── web/                     # Dashboard Next.js — lee de Supabase, se despliega en Vercel
+    ├── app/page.tsx          # Server Component: lista de símbolos vía RPC distinct_symbols()
+    ├── components/Dashboard.tsx # Client Component: selector + gráfico (recharts) + KPIs + tabla
+    └── lib/supabase.ts       # Cliente supabase-js (anon key, solo lectura)
 ```
 
 ## Herramientas del agente
@@ -113,6 +121,29 @@ Register-ScheduledTask -TaskName "FinancIA_DailyRun" -Action $action -Trigger $t
 ```
 
 Los logs de cada corrida quedan en `logs/financia.log` (vía `utils/logging_config.py`).
+
+## Sync a Supabase + dashboard vivo en Vercel
+
+La base local (SQLite) sigue siendo la fuente de verdad. `scripts/sync_supabase.py` empuja `ohlcv` y `predictions` a un proyecto Supabase (Postgres) vía upsert, y el dashboard Next.js en `web/` lee de ahí — así los datos y gráficos quedan disponibles en un link público, actualizándose solo con cada `daily_run.bat`.
+
+### 1. Backend (sync)
+
+1. En Supabase: **Project Settings → Database → Connection string** (modo *URI*, con el password de la base).
+2. Setear la variable de entorno localmente (no pegarla en el chat ni commitearla):
+   ```
+   setx SUPABASE_DB_URL "postgresql://postgres:<password>@<host>:5432/postgres"
+   ```
+   Abrir una terminal nueva para que la tome.
+3. `pip install -r requirements.txt` (agrega `psycopg2-binary`).
+4. Correr `python scripts/sync_supabase.py` una vez a mano — crea las tablas (`ohlcv`, `predictions`), la función `distinct_symbols()` y las políticas RLS de solo-lectura, y sincroniza lo que haya en la base local. Ya queda encadenado en `daily_run.bat`.
+
+Las tablas se crean con Row Level Security habilitado y una policy de `SELECT` pública — el dashboard usa la *anon key* (solo lectura); los *writes* solo pasan por la connection string directa (`SUPABASE_DB_URL`), que nunca se expone al frontend.
+
+### 2. Dashboard (`web/`)
+
+1. En Supabase: **Project Settings → API** — copiar `Project URL` y `anon public` key.
+2. Local: `cd web && npm install`, crear `web/.env.local` (a partir de `.env.example`) con `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`, y correr `npm run dev`.
+3. Deploy en Vercel: importar el repo de GitHub, y en **Project Settings → General → Root Directory** apuntar a `web` (el repo tiene el proyecto Next.js en un subdirectorio, no en la raíz). Agregar las mismas dos env vars (`NEXT_PUBLIC_*`) en **Project Settings → Environment Variables**. Cada push a la rama conectada dispara un deploy nuevo; los datos se refrescan solos (`revalidate = 300`) sin redeploy.
 
 ## Requisitos
 
