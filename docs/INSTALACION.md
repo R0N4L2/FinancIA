@@ -65,19 +65,33 @@ cd .. && uv run hf download Qwen/Qwen3-8B --local-dir models/Qwen3-8B           
 
 ## 7. Servicios 24/7
 
+**Bots y tareas de datos y riesgo, en Docker:**
+
 ```bash
-cp ~/FinancIA/trading/trader-ia/deploy/systemd/* ~/.config/systemd/user/
+sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker "$USER"                       # y volver a iniciar sesión
+cd ~/FinancIA/trading/trader-ia
+docker compose build                                  # imagen oficial de Freqtrade 2026.9 (FreqAI) + dependencias
+docker compose up -d bot-baseline scheduler
+```
+
+**Comité y corrida diaria de FinancIA, en systemd:**
+
+```bash
+cp ~/FinancIA/trading/trader-ia/deploy/systemd/{trader-committee,financia-daily}.* ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now trader-baseline.service trader-data.timer trader-risk.timer \
-    trader-committee.timer financia-daily.timer
-sudo loginctl enable-linger "$USER"                    # que sigan corriendo sin sesión abierta
+systemctl --user enable --now trader-committee.timer financia-daily.timer
+sudo loginctl enable-linger "$USER"                   # que sigan corriendo sin sesión abierta
 ```
 
-El bot con IA (`trader-ai` + `trader-ai-filter`) se arranca cuando hay un filtro elegido:
+El bot con IA se arranca cuando hay un filtro elegido (ver `DECISIONES.md`):
 
 ```bash
-echo "AI_FILTER_MODEL=models/<modelo>.gguf" > ~/FinancIA/trading/trader-ia/ai_filter.env
-systemctl --user enable --now trader-ai-filter.service trader-ai.service
+docker compose --profile ai up -d bot-ai
 ```
+
+Sin Docker, `deploy/systemd/` también tiene unidades para los bots (`trader-baseline`, `trader-ai`) y los timers
+de datos y riesgo (`trader-data`, `trader-risk`). **No arranques el mismo bot en los dos sitios a la vez**: los dos
+escribirían en el mismo esquema de la base.
 
 Siguiente: [Operación](OPERACION.md).

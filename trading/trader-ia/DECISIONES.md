@@ -105,3 +105,15 @@ la caché del prefijo: con el estado en caché, cada pregunta extra cuesta 170�
 Nota: Qwen3-0.6B, Llama-3.2-1B y Qwen3-1.7B (texto) se midieron con el límite de 10 s, y parte de sus fallos fueron
 por tiempo. Los dos primeros siguen descartados porque las señales que dejan pasar no son mejores. Qwen3-1.7B (texto)
 falló casi siempre por tiempo, así que se vuelve a medir con 30 s.
+
+## 2026-10-30 · Bots en Docker
+
+Los bots (`bot-baseline`, `bot-ai`) y el planificador de datos y riesgo pasan a Docker Compose sobre la imagen oficial
+`freqtradeorg/freqtrade:2026.9_freqai` (+ psycopg, arch, pyportfolioopt, httpx con las versiones de uv.lock).
+PostgreSQL y los modelos siguen en el host (socket local, uid 1000, sin contraseñas). Comprobado: el mismo backtest
+dentro del contenedor da el mismo resultado (76 operaciones, +2,08%, PF 1,31) y las tareas de datos y riesgo corren
+bien en el planificador. El relevo del bot base (systemd → Docker) se hizo sin operaciones abiertas. El comité y la
+corrida diaria de FinancIA siguen en systemd (PyTorch y Prophet harían la imagen mucho más pesada).
+
+Tras la caída del 28-10 (SOL −6,6%, XRP −6,7%), GARCH subió la volatilidad prevista (BNB 1,8% → 3,3% diario) y el
+VaR95 diario de la cartera HRP pasó de 2,93% a 4,12%: la capa de riesgo recorta los tamaños al 81%.

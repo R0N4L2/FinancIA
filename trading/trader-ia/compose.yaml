@@ -1,0 +1,62 @@
+# trader-ia en Docker: los dos bots del A/B en dry-run y el planificador de tareas.
+#
+# PostgreSQL sigue en el host: los contenedores lo usan por el socket local (/var/run/postgresql) con el
+# usuario del sistema (uid 1000 = ftuser de la imagen), sin contraseñas. Los modelos de IA (models/, varios GB)
+# también quedan en el host. Nada de esto opera con dinero real: config.json tiene dry_run: true y claves vacías.
+#
+#   docker compose build
+#   docker compose up -d bot-baseline scheduler       # el bot con IA, cuando haya filtro elegido:
+#   docker compose up -d bot-ai
+#   docker compose logs -f bot-baseline
+
+x-trader: &trader
+  image: trader-ia/bot:2026.9            # se construye una vez, desde bot-baseline
+  user: "1000:1000"
+  restart: unless-stopped
+  environment:
+    PGHOST: /var/run/postgresql
+    PGUSER: ${PGUSER:-ronald}           # el usuario de PostgreSQL de tu sistema (autenticación por socket)
+    TRADER_DB_DSN: dbname=trader_ia
+    TZ: UTC
+  volumes:
+    - ./user_data:/freqtrade/user_data
+    - ./trader:/freqtrade/trader:ro
+    - ./db:/freqtrade/db:ro
+    - /var/run/postgresql:/var/run/postgresql
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  bot-baseline:
+    <<: *trader
+    build:
+      context: .
+      dockerfile: docker/bot.Dockerfile
+    container_name: trader-bot-baseline
+    command: >
+      trade --userdir user_data -c user_data/config.json -s BaselineTrend
+      --logfile user_data/logs/bot_baseline.log
+    mem_limit: 1500m
+
+  bot-ai:
+    <<: *trader
+    container_name: trader-bot-ai
+    command: >
+      trade --userdir user_data -c user_data/config_ai.json -s AIFilterTrend
+      --logfile user_data/logs/bot_ai.log
+    environment:
+      PGHOST: /var/run/postgresql
+      PGUSER: ${PGUSER:-ronald}
+      TRADER_DB_DSN: dbname=trader_ia
+      TZ: UTC
+      # Servicio ai-filter (modelo local con mem_limit 2.5g): se añade al elegir el modelo (DECISIONES.md)
+      TRADER_AI_FILTER_URL: ${TRADER_AI_FILTER_URL:-http://ai-filter:8765}
+    mem_limit: 1500m
+    profiles: [ai]                             # no arranca con un `up` normal hasta elegir el filtro
+
+  scheduler:
+    <<: *trader
+    container_name: trader-scheduler
+    entrypoint: ["python", "-m", "trader.scheduler"]
+    mem_limit: 1000m

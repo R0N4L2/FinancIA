@@ -14,7 +14,15 @@ uv run python -m trader.jobs risk       # GARCH, VaR Monte Carlo, pesos HRP / m�
 uv run pytest
 ```
 
-## Servicios 24/7 (systemd de usuario)
+## Servicios 24/7
+
+**Recomendado: Docker** (`compose.yaml`) para los bots y el planificador; ver [Instalación](../../docs/INSTALACION.md#7-servicios-247).
+
+```bash
+docker compose build && docker compose up -d bot-baseline scheduler
+```
+
+**Alternativa: systemd de usuario**
 
 Las unidades de `deploy/systemd/` asumen el proyecto en `~/trader-ia`; ajusta `WorkingDirectory` si está en otro sitio.
 

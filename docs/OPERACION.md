@@ -2,22 +2,31 @@
 
 ## Servicios
 
-| Unidad (systemd de usuario) | Cuándo | Qué hace |
-|---|---|---|
-| `trader-baseline` | siempre | Bot **sin IA** en dry-run (esquema `bot_baseline`) |
-| `trader-ai` + `trader-ai-filter` | siempre | Bot **con IA** y su filtro local (`MemoryMax=2500M`) |
-| `trader-data.timer` | cada hora (:03) | Velas nuevas de Binance + histórico de FinancIA → `market.ohlcv`, y reconstruye la memoria de casos (`memory.cases`) |
-| `trader-risk.timer` | cada día 00:20 UTC | GARCH, VaR Monte Carlo y pesos de cartera |
-| `trader-committee.timer` | 00:30, 08:30, 16:30 UTC | Comité: Claude, sentimiento de FinancIA, AirLLM |
-| `financia-daily.timer` | cada día 00:05 UTC | Backfill, KPIs, predicciones a 7 días y su evaluación |
+Los bots y las tareas que los alimentan corren en **Docker** (`trading/trader-ia/compose.yaml`); el comité y la
+corrida diaria de FinancIA siguen en **systemd** (tienen dependencias pesadas: PyTorch, Prophet).
+
+| Servicio | Dónde | Cuándo | Qué hace |
+|---|---|---|---|
+| `bot-baseline` | Docker | siempre | Bot **sin IA** en dry-run (esquema `bot_baseline`), `mem_limit 1500m` |
+| `bot-ai` | Docker (perfil `ai`) | siempre | Bot **con IA** (esquema `bot_ai`); se arranca al elegir el filtro |
+| `scheduler` | Docker | cada hora :03 UTC | Velas de Binance + histórico de FinancIA → `market.ohlcv`, memoria de casos (`memory.cases`) |
+| | | cada día 00:20 UTC | GARCH, VaR Monte Carlo y pesos de cartera |
+| `trader-committee.timer` | systemd | 00:30, 08:30, 16:30 UTC | Comité: Claude, sentimiento de FinancIA, AirLLM |
+| `financia-daily.timer` | systemd | cada día 00:05 UTC | Backfill, KPIs, predicciones a 7 días y su evaluación |
 
 ```bash
-systemctl --user list-timers | grep -E "trader|financia"     # próximas ejecuciones
-systemctl --user status trader-baseline                       # estado de un servicio
-journalctl --user -u trader-committee -n 50                   # log de la última ejecución
-tail -f ~/trader-ia/user_data/logs/bot_baseline.log           # log en vivo de un bot
-systemctl --user restart trader-baseline                      # tras cambiar la estrategia
+cd ~/trader-ia
+docker compose ps                                  # estado de los contenedores
+docker compose logs -f bot-baseline                # log en vivo de un bot
+tail -f user_data/logs/bot_baseline.log            # el mismo log, en el volumen compartido
+docker compose restart bot-baseline                # tras cambiar la estrategia (el código se monta, no hay que reconstruir)
+docker compose build && docker compose up -d       # tras cambiar dependencias (docker/bot.Dockerfile)
+systemctl --user list-timers | grep -E "trader|financia"   # comité y FinancIA
+journalctl --user -u trader-committee -n 50
 ```
+
+Los contenedores usan PostgreSQL del host por el socket local (`/var/run/postgresql`) con el usuario del sistema
+(uid 1000), sin contraseñas, y vuelven a arrancar solos tras un reinicio (`restart: unless-stopped`).
 
 ## Ver resultados
 
@@ -57,8 +66,9 @@ Cada ejecución añade una línea a `user_data/bench/results.jsonl` (latencia p5
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
-| El bot no compra nunca | VaR o pesos con más de 48h (el riesgo bloquea) | `systemctl --user start trader-risk` y revisar su log |
+| El bot no compra nunca | VaR o pesos con más de 48h (el riesgo bloquea) | `docker compose logs scheduler` y, si hace falta, `docker compose exec scheduler python -m trader.jobs risk` |
 | `Riesgo bloquea …: exposición` en el log | Ya hay ~30% del capital invertido | Normal: es el límite |
 | `IA …: falta voto obligatorio: local_filter` | Filtro caído o más lento de 30 s | `systemctl --user status trader-ai-filter` |
 | El comité no deja votos de Claude | `ANTHROPIC_API_KEY` vacía en `trading/agents/.env` | Escribir la clave (a mano, nunca en git) |
-| `PostgreSQL no disponible` | Servicio parado | `sudo systemctl start postgresql` |
+| `PostgreSQL no disponible` | Servicio parado, o el contenedor no ve el socket | `sudo systemctl start postgresql`; comprobar el volumen `/var/run/postgresql` en `compose.yaml` |
+| `permission denied` al usar `docker` | Tu usuario no está en el grupo `docker` | `sudo usermod -aG docker $USER` y volver a iniciar sesión |
