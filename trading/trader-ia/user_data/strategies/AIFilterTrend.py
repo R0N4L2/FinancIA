@@ -4,6 +4,7 @@ Mismas señales que BaselineTrend. Antes de comprar:
 1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >10 s, no se compra.
 2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 9h (se reúne cada 8h): voto opcional.
 3. FinancIA: su predictor a 7 días (peso ganado por su acierto medido) y su sentimiento (peso 0 hasta medirlo).
+   Memoria de casos parecidos (pgvector): rendimiento a 24h de las 50 situaciones más parecidas (peso 0).
 4. Consenso ponderado con veto (trader/consensus.py).
 5. La capa de riesgo determinista de BaselineTrend tiene la última palabra.
 Cada decisión se guarda en model.ai_decisions con todos los votos, para medir después cada fuente.
@@ -17,13 +18,15 @@ from trader.ai_filter.client import ask_filter
 from trader.bench.dataset import features
 from trader.consensus import Vote, accuracy_weight, aggregate, predictor_vote
 from trader.db import connect
+from trader.memory.cases import case_vote
 
 logger = logging.getLogger(__name__)
 
 FILTER_URL = os.getenv("TRADER_AI_FILTER_URL", "http://127.0.0.1:8765")
 FILTER_TIMEOUT_S = 10.0
 WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0,
-           "committee:financia_sentiment": 0.0}  # sin peso hasta medir su acierto (DECISIONES.md)
+           "committee:financia_sentiment": 0.0,  # sin peso hasta medir su acierto (DECISIONES.md)
+           "case_memory": 0.0}                   # benchmark: no mejora la media por operación
 REQUIRED = {"local_filter"}
 COMMITTEE_MAX_AGE = timedelta(hours=9)  # el comité se reúne cada 8h
 PREDICTION_MAX_AGE = timedelta(hours=36)  # FinancIA predice una vez al día
@@ -101,8 +104,9 @@ class AIFilterTrend(BaselineTrend):
         conn = connect()
         try:
             predictor, predictor_weight = self._financia_predictor(conn, pair, current_time)
+            memory = case_vote(conn, signal, current_time) if (conn is not None and signal) else None
             votes = (([filter_vote] if filter_vote else []) + self._committee_votes(conn, pair, current_time)
-                     + predictor)
+                     + predictor + ([memory] if memory else []))
             decision = aggregate(votes, {**WEIGHTS, "financia_predictor": predictor_weight}, REQUIRED)
             allowed = decision.allow and super().confirm_trade_entry(
                 pair, order_type, amount, rate, time_in_force, current_time, entry_tag, side, **kwargs)

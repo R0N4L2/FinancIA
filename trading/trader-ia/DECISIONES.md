@@ -74,3 +74,18 @@ Backtest de la base con velas de 30 minutos: mejor en desarrollo (−7,3% frente
 periodo reservado 2026** (−1,3%, PF 0,87, frente a +2,1%, PF 1,31 con 1h), con casi el doble de operaciones y
 comisiones. Se mantienen las velas de 1h. El comité pasa de cada 4h a **cada 8h** (la mitad de coste de Claude);
 su voto vale 9h para no caducar entre reuniones.
+
+## 2026-10-30 · Memoria de casos parecidos (RAG sobre la propia historia, pgvector)
+
+pgvector 0.6.0 en el mismo PostgreSQL (mejor que Qdrant/Chroma/FAISS a este volumen: una sola base, filtro
+temporal y cruce con resultados en una consulta, sin servicio ni RAM extra). `memory.cases`: 122.990 velas de 1h
+(5 pares, 2024-01 → 2026-10) con 10 variables estandarizadas y su rendimiento a 24h. Ante una señal se buscan los
+50 casos más parecidos del par con resultado ya conocido (ts + 24h ≤ señal): sin mirar al futuro.
+
+| Benchmark (227 señales) | Señales | Ganadoras | Media por operación | Latencia p50 | RAM |
+|---|---|---|---|---|---|
+| Base (todas) | 227 | 42,7% | −0,41% | — | — |
+| Filtradas por casos parecidos | 113 | 42,5% | −0,45% | 22 ms | 210 MB |
+
+**Decisión:** no mejora la selección (reduce la pérdida total solo por operar la mitad). Queda como voto
+`case_memory` con **peso 0** en el bot con IA, registrado para medirlo en vivo. No se ajusta k mirando estas señales.

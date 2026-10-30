@@ -6,7 +6,7 @@
 |---|---|---|
 | `trader-baseline` | siempre | Bot **sin IA** en dry-run (esquema `bot_baseline`) |
 | `trader-ai` + `trader-ai-filter` | siempre | Bot **con IA** y su filtro local (`MemoryMax=2500M`) |
-| `trader-data.timer` | cada hora (:03) | Velas nuevas de Binance + histórico de FinancIA → `market.ohlcv` |
+| `trader-data.timer` | cada hora (:03) | Velas nuevas de Binance + histórico de FinancIA → `market.ohlcv`, y reconstruye la memoria de casos (`memory.cases`) |
 | `trader-risk.timer` | cada día 00:20 UTC | GARCH, VaR Monte Carlo y pesos de cartera |
 | `trader-committee.timer` | 00:30, 08:30, 16:30 UTC | Comité: Claude, sentimiento de FinancIA, AirLLM |
 | `financia-daily.timer` | cada día 00:05 UTC | Backfill, KPIs, predicciones a 7 días y su evaluación |

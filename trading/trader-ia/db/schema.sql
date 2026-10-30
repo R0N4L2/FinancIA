@@ -235,3 +235,24 @@ BEGIN
     GET DIAGNOSTICS inserted = ROW_COUNT;
     RETURN inserted;
 END $$;
+
+-- ─────────────────── memoria de casos parecidos (pgvector) ───────────────────
+-- Requiere la extensión vector (la activa un superusuario una vez:
+--   sudo -u postgres psql -d trader_ia -c "CREATE EXTENSION IF NOT EXISTS vector")
+CREATE SCHEMA IF NOT EXISTS memory;
+
+-- Cada vela de 1h: sus 10 variables estandarizadas y el rendimiento de las 24h siguientes
+CREATE TABLE IF NOT EXISTS memory.cases (
+    symbol  text NOT NULL,
+    ts      timestamptz NOT NULL,
+    emb     vector(10) NOT NULL,
+    fwd_ret double precision,          -- NULL mientras no han pasado 24h
+    PRIMARY KEY (symbol, ts)
+);
+
+-- Media y desviación usadas para estandarizar (las mismas para los casos y para cada señal nueva)
+CREATE TABLE IF NOT EXISTS memory.scaler (
+    ts   timestamptz NOT NULL DEFAULT now() PRIMARY KEY,
+    mean jsonb NOT NULL,
+    std  jsonb NOT NULL
+);

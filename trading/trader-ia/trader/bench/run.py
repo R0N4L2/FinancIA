@@ -7,6 +7,7 @@ Uso (un modelo por proceso, para que la RAM medida sea solo la suya):
     uv run python -m trader.bench.run gguf  models/Qwen3-0.6B-Q4_K_M.gguf
     uv run python -m trader.bench.run claude claude-haiku-5-5
     uv run python -m trader.bench.run jevify http://127.0.0.1:8600   # jevify serve <receta> --port 8600
+    uv run python -m trader.bench.run memory pgvector                # casos parecidos (memory.cases)
 """
 import json
 import math
@@ -82,13 +83,33 @@ def jevify_backend(url: str):
     return ask
 
 
+def vote_to_decision(vote) -> str:
+    """Un voto del consenso -> la misma respuesta JSON que dan los demás backends."""
+    if vote is None:
+        return ""
+    return json.dumps({"allow": vote.score > 0, "confidence": round(abs(vote.score), 6)})
+
+
+def memory_backend(_target: str):
+    import pandas as pd
+
+    from ..db import connect
+    from ..memory.cases import case_vote
+    conn = connect()
+
+    def ask(sig: dict) -> str:
+        return vote_to_decision(case_vote(conn, sig, pd.Timestamp(sig["signal_ts"])))
+    return ask
+
+
 def peak_ram_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # Linux: KB
 
 
 def run(kind: str, target: str) -> dict:
     signals = [json.loads(line) for line in SIGNALS.read_text().splitlines() if line]
-    ask = {"gguf": gguf_backend, "claude": claude_backend, "jevify": jevify_backend}[kind](target)
+    ask = {"gguf": gguf_backend, "claude": claude_backend, "jevify": jevify_backend,
+           "memory": memory_backend}[kind](target)
     allowed, latencies = [], []
     for sig in signals:
         t0 = time.perf_counter()

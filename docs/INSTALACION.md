@@ -5,10 +5,11 @@ Probado en Ubuntu 24.04 con 7 GB de RAM y 4 núcleos, sin GPU. Todo corre en loc
 ## 1. Requisitos del sistema
 
 ```bash
-sudo apt install -y postgresql postgresql-contrib git build-essential
+sudo apt install -y postgresql postgresql-contrib postgresql-16-pgvector git build-essential
 curl -LsSf https://astral.sh/uv/install.sh | sh        # gestor de Python (uv)
 sudo -u postgres createuser --createdb "$USER"         # tu usuario en PostgreSQL, sin contraseña (socket local)
 createdb trader_ia
+sudo -u postgres psql -d trader_ia -c "CREATE EXTENSION IF NOT EXISTS vector"   # pgvector (memoria de casos)
 ```
 
 ## 2. Código
@@ -39,6 +40,7 @@ uv run freqtrade download-data --userdir user_data -c user_data/config.json \
 uv run python db/load_ohlcv.py                         # velas de Freqtrade -> market.ohlcv
 uv run python -m trader.bridges.history                # histórico de FinancIA -> market.ohlcv
 uv run python -m trader.jobs risk                      # GARCH, VaR Monte Carlo, pesos de cartera
+uv run python -m trader.memory.cases build             # memoria de casos parecidos (pgvector)
 uv run pytest
 ln -s ~/FinancIA/trading/trader-ia ~/trader-ia         # las unidades de systemd usan esta ruta
 ```

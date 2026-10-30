@@ -24,6 +24,7 @@ erDiagram
 | `model` | trader-ia | Predicciones, volatilidad, comité, decisiones de IA, registro de modelos |
 | `risk` | trader-ia (`trader.jobs risk`) | VaR Monte Carlo + funciones de riesgo en SQL |
 | `portfolio` | trader-ia (`trader.jobs risk`) | Pesos objetivo por método |
+| `memory` | trader-ia (`trader.memory.cases`) | Memoria de casos parecidos con **pgvector**: cada vela de 1h como vector + su resultado a 24h |
 | `bot_baseline`, `bot_ai` | Freqtrade | Operaciones, órdenes y cartera de cada bot del A/B |
 
 ## Tablas y vistas
@@ -45,6 +46,8 @@ erDiagram
 | `risk.mc_var` | tabla | VaR/CVaR Monte Carlo de la cartera por método y horizonte (1 y 7 días) |
 | `risk.rolling_daily` | vista | Volatilidad de 30 días anualizada y drawdown por activo |
 | `portfolio.target_weights` | tabla | Pesos por método (`hrp`, `inverse_vol`, `min_variance`) |
+| `memory.cases` | tabla | Vela de 1h: `emb vector(10)` (variables estandarizadas) y `fwd_ret` (rendimiento a 24h, NULL si aún no se conoce) |
+| `memory.scaler` | tabla | Media y desviación usadas para estandarizar casos y señales nuevas |
 
 ## Funciones
 
@@ -80,6 +83,17 @@ SELECT symbol, count(*) AS evaluadas,
        round(avg(CASE WHEN (actual_price > last_price) = (direction = 'bullish') THEN 100 ELSE 0 END), 1) AS acierto
 FROM financia.predictions WHERE actual_price IS NOT NULL GROUP BY symbol;
 ```
+
+```sql
+-- Memoria de casos (pgvector): los 50 casos más parecidos a la última vela de BTC con resultado ya conocido
+WITH q AS (SELECT emb, ts FROM memory.cases WHERE symbol = 'BTC/USDT' ORDER BY ts DESC LIMIT 1)
+SELECT round(avg(fwd_ret)::numeric * 100, 2) AS rend_medio_24h_pct, count(*) AS casos
+FROM (SELECT c.fwd_ret FROM memory.cases c, q
+      WHERE c.symbol = 'BTC/USDT' AND c.ts <= q.ts - interval '24 hours' AND c.fwd_ret IS NOT NULL
+      ORDER BY c.emb <-> q.emb LIMIT 50) s;
+```
+
+pgvector lo activa un superusuario una sola vez: `sudo -u postgres psql -d trader_ia -c "CREATE EXTENSION IF NOT EXISTS vector"`.
 
 El esquema completo de trader-ia está en [`trading/trader-ia/db/schema.sql`](../trading/trader-ia/db/schema.sql);
 el de FinancIA se crea solo al conectar (`data/historical_db.py`).

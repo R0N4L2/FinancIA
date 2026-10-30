@@ -52,3 +52,11 @@ def test_noul_probability_to_decision(p_true, expected):
 def test_invalid_noul_gives_no_decision(bad):
     from trader.bench.run import noul_to_decision
     assert parse_decision(noul_to_decision(bad)) is None
+
+
+def test_vote_to_decision_text():
+    from trader.bench.run import vote_to_decision
+    from trader.consensus import Vote
+    assert parse_decision(vote_to_decision(Vote("case_memory", 0.4))) == (True, 0.4)
+    assert parse_decision(vote_to_decision(Vote("case_memory", -0.7))) == (False, 0.7)
+    assert parse_decision(vote_to_decision(None)) is None

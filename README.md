@@ -11,7 +11,8 @@ Además del análisis, el repo incluye un sistema de trading **solo en simulaci�
 - **`trading/trader-ia`** — Freqtrade sobre Binance (datos públicos, sin claves), PostgreSQL local con
   histórico, VaR histórico/paramétrico en SQL, GARCH(1,1)-t, VaR Monte Carlo, pesos HRP/mínima varianza,
   predictor LightGBM (FreqAI), filtro local de IA (≤2,5 GB RAM) con consenso ponderado y veto, y una capa
-  de riesgo determinista. Dos bots en A/B: sin IA y con IA. Decisiones y benchmarks en `DECISIONES.md`.
+  de riesgo determinista, y memoria de casos parecidos con pgvector (RAG sobre la propia historia). Dos bots
+  en A/B: sin IA y con IA. Decisiones y benchmarks en `DECISIONES.md`.
 - **`trading/agents`** — agentes LangGraph (acciones y cripto) que actúan como comité de la capa lenta.
 - **Una sola base de datos** — todo vive en el PostgreSQL local (`trader_ia`): FinancIA en el esquema
   `financia`, el trading en `market`, `model`, `risk`, `portfolio` y los esquemas de cada bot.

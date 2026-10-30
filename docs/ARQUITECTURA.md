@@ -17,13 +17,14 @@ flowchart TB
 
     subgraph PG["PostgreSQL local · base trader_ia"]
         F[("financia.*<br/>ohlcv · predictions · kpis")]
-        M[("market.* · model.*<br/>risk.* · portfolio.*")]
+        M[("market.* · model.* · memory.*<br/>risk.* · portfolio.*")]
         B[("bot_baseline.* · bot_ai.*")]
     end
 
     subgraph TR["trading/trader-ia"]
         SLOW["Capa lenta · cada 8h<br/>Claude + AirLLM + sentimiento"]
         MED["Capa media<br/>GARCH · VaR MC · HRP · LightGBM"]
+        MEM["Memoria de casos<br/>pgvector · 50 vecinos"]
         FAST["Capa rápida<br/>filtro local ≤2,5 GB · ≤10 s"]
         CONS{"Consenso<br/>ponderado + veto"}
         RISK["Capa de riesgo<br/>reglas fijas, sin IA"]
@@ -39,6 +40,8 @@ flowchart TB
     SLOW --> M
     M -->|votos del comité| CONS
     FAST --> CONS
+    M --> MEM
+    MEM -->|voto| CONS
     MED --> RISK
     CONS --> RISK
     RISK --> FT
@@ -61,7 +64,7 @@ flowchart TB
 | Capa | Frecuencia | Qué hace | Si falla |
 |---|---|---|---|
 | Lenta | cada 8h | Comité: agentes de Claude (técnico, noticias, debate, trader), LLM local grande con AirLLM y sentimiento de FinancIA. Cada uno deja un voto por activo en `model.committee_views` (válido 9h) | Sus votos son opcionales: se decide sin ellos |
-| Media | cada vela de 1h / cada día | GARCH(1,1)-t, VaR Monte Carlo, pesos HRP; predictor LightGBM (FreqAI) y predictor de FinancIA a 7 días | Sin VaR o pesos frescos (<48h) no se opera |
+| Media | cada vela de 1h / cada día | GARCH(1,1)-t, VaR Monte Carlo, pesos HRP; predictor LightGBM (FreqAI), predictor de FinancIA a 7 días y memoria de casos parecidos (pgvector) | Sin VaR o pesos frescos (<48h) no se opera |
 | Rápida | cada señal de compra | Filtro local de IA (servicio aparte, `MemoryMax=2500M`) | Voto obligatorio: sin respuesta válida en 10 s, no se compra |
 
 ## Recorrido de una compra (bot con IA)
@@ -76,7 +79,7 @@ sequenceDiagram
     S->>S: señal base (cruce EMA20/50 sobre EMA200, RSI, ADX)
     S->>F: indicadores + contexto BTC (timeout 10 s)
     F-->>S: voto [-1, 1] o nada
-    S->>DB: votos del comité (<9h) y predicción de FinancIA (<36h)
+    S->>DB: votos del comité (<9h), predicción de FinancIA (<36h) y 50 casos parecidos (pgvector)
     S->>C: votos + pesos (el predictor, según su acierto)
     C-->>S: veto / falta voto obligatorio / media ponderada
     S->>R: exposición ≤30%, pérdida del día <2%, VaR, liquidez
@@ -97,6 +100,17 @@ sequenceDiagram
 `model.ai_decisions` y no mueve la decisión. El predictor de FinancIA gana peso solo con ≥30 predicciones
 evaluadas y acierto de dirección > 50%: `peso = (acierto − 0,5) × 2`. El sentimiento sigue en 0 hasta que haya
 datos suficientes para medirlo. Ver [`DECISIONES.md`](../trading/trader-ia/DECISIONES.md).
+
+## Recuperación de contexto (RAG)
+
+| Qué se recupera | Cómo | Para quién |
+|---|---|---|
+| Situaciones pasadas parecidas y su resultado | pgvector: k vecinos más cercanos sobre 10 variables estandarizadas, solo casos con resultado conocido antes de la señal | Consenso del bot con IA (`case_memory`, peso 0 hasta medirlo) |
+| Noticias de las últimas 48h | Búsqueda web en vivo de Claude, con fuentes | Analista de noticias del comité |
+| Noticias, Reddit, CoinGecko, Fear & Greed | Descarga y deduplicación, el texto entra en el prompt | Sentimiento de FinancIA |
+| Estado del trading e histórico de 10 años | Herramientas SQL del agente (`get_trading_status`, `get_price_history_db`) | Agente de FinancIA |
+
+Todo el texto recuperado (noticias, páginas web) se trata como **datos, nunca como instrucciones**.
 
 ## Principios
 
