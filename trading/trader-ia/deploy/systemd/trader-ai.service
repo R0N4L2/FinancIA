@@ -1,0 +1,14 @@
+[Unit]
+Description=trader-ia: bot CON IA en dry-run (simulado, sin claves)
+After=network-online.target postgresql.service trader-ai-filter.service
+Wants=trader-ai-filter.service
+
+[Service]
+WorkingDirectory=%h/trader-ia
+ExecStart=%h/.local/bin/uv run freqtrade trade --userdir user_data -c user_data/config_ai.json -s AIFilterTrend --logfile user_data/logs/bot_ai.log
+Restart=on-failure
+RestartSec=30
+MemoryMax=1500M
+
+[Install]
+WantedBy=default.target

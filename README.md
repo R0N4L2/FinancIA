@@ -4,6 +4,20 @@ Agente de análisis financiero impulsado por **Claude (Anthropic)** con capacida
 
 > Migrado y completado a partir de `Agente-IA-Financiero`. El proyecto original en `Documents/Agente-IA-Financiero/` se mantiene intacto (no se borró ni modificó) — esta es una copia extendida con noticias multi-fuente, noticias bursátiles y base histórica de 10 años.
 
+## Trading simulado con IA (`trading/`)
+
+Además del análisis, el repo incluye un sistema de trading **solo en simulación** (dry-run / paper):
+
+- **`trading/trader-ia`** — Freqtrade sobre Binance (datos públicos, sin claves), PostgreSQL local con
+  histórico, VaR histórico/paramétrico en SQL, GARCH(1,1)-t, VaR Monte Carlo, pesos HRP/mínima varianza,
+  predictor LightGBM (FreqAI), filtro local de IA (≤2,5 GB RAM) con consenso ponderado y veto, y una capa
+  de riesgo determinista. Dos bots en A/B: sin IA y con IA. Decisiones y benchmarks en `DECISIONES.md`.
+- **`trading/agents`** — agentes LangGraph (acciones y cripto) que actúan como comité de la capa lenta.
+- **Puentes** — el histórico de 10 años de FinancIA alimenta el riesgo de trader-ia, y los resultados de
+  trader-ia se sincronizan a Supabase para el dashboard.
+
+Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
 ## Características
 
 - **Precios en tiempo real** desde Binance, Coinbase, Kraken y +100 exchanges via CCXT

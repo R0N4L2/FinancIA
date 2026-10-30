@@ -1,0 +1,8 @@
+[Unit]
+Description=trader-ia: GARCH, VaR Monte Carlo y pesos de cartera
+After=trader-data.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/trader-ia
+ExecStart=%h/.local/bin/uv run python -m trader.jobs risk
