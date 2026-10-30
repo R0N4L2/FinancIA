@@ -23,11 +23,12 @@ def _ccxt_style_df():
 
 def test_schema_creates_tables(isolated_db):
     conn = isolated_db.get_connection()
-    tables = {r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()}
+    with conn.cursor() as cur:
+        cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = %s",
+                    (isolated_db.SCHEMA,))
+        tables = {r[0] for r in cur.fetchall()}
     conn.close()
-    assert {"ohlcv", "predictions"} <= tables
+    assert {"ohlcv", "predictions", "kpis"} <= tables
 
 
 def test_normalize_df_yfinance_style(isolated_db):

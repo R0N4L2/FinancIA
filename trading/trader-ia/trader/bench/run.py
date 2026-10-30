@@ -6,8 +6,10 @@ latencia, RAM máxima del proceso y si las señales que deja pasar son mejores q
 Uso (un modelo por proceso, para que la RAM medida sea solo la suya):
     uv run python -m trader.bench.run gguf  models/Qwen3-0.6B-Q4_K_M.gguf
     uv run python -m trader.bench.run claude claude-haiku-5-5
+    uv run python -m trader.bench.run jevify http://127.0.0.1:8600   # jevify serve <receta> --port 8600
 """
 import json
+import math
 import os
 import resource
 import sys
@@ -54,13 +56,39 @@ def claude_backend(model: str):
     return ask
 
 
+JEVIFY_QUESTION = ("Given these indicators and the BTC context, is this buy signal likely to be profitable "
+                   "after fees over the next day?")
+
+
+def noul_to_decision(p_true) -> str:
+    """Probabilidad de 'sí' (jevify) -> la misma respuesta JSON que dan los demás backends."""
+    if not (isinstance(p_true, (int, float)) and not isinstance(p_true, bool) and math.isfinite(p_true)
+            and 0.0 <= p_true <= 1.0):
+        return ""
+    return json.dumps({"allow": p_true > 0.5, "confidence": round(abs(2 * p_true - 1), 6)})
+
+
+def jevify_backend(url: str):
+    import httpx
+    client = httpx.Client(base_url=url.rstrip("/"), timeout=TIMEOUT_S)
+    model = client.get("/v1/models").json()["data"][0]["id"]
+
+    def ask(sig: dict) -> str:
+        r = client.post("/v1/systemone", json={
+            "model": model, "state": prompt(sig),
+            "questions": {"take": {"type": "noul", "instructions": JEVIFY_QUESTION}}})
+        r.raise_for_status()
+        return noul_to_decision(r.json()["answers"]["take"]["noul"])
+    return ask
+
+
 def peak_ram_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # Linux: KB
 
 
 def run(kind: str, target: str) -> dict:
     signals = [json.loads(line) for line in SIGNALS.read_text().splitlines() if line]
-    ask = {"gguf": gguf_backend, "claude": claude_backend}[kind](target)
+    ask = {"gguf": gguf_backend, "claude": claude_backend, "jevify": jevify_backend}[kind](target)
     allowed, latencies = [], []
     for sig in signals:
         t0 = time.perf_counter()

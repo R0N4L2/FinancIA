@@ -47,3 +47,26 @@ def aggregate(votes: list[Vote], weights: dict[str, float], required: set[str], 
     net = sum(v.score * weights[v.source] for v in valid) / total
     allow = net > min_net
     return Decision(allow, net, f"consenso {net:+.2f} {'>' if allow else '<='} {min_net:+.2f}", tuple(dropped))
+
+
+# ── votos de FinancIA ──
+
+MIN_EVALUATED = 30  # predicciones evaluadas necesarias antes de dar peso a una fuente
+
+
+def accuracy_weight(n_evaluated: int, direction_accuracy_pct) -> float:
+    """Peso ganado por acierto medido: 0 hasta MIN_EVALUATED o si no supera a una moneda; 1 con 100% de acierto."""
+    if not isinstance(direction_accuracy_pct, (int, float)) or not math.isfinite(direction_accuracy_pct):
+        return 0.0
+    if n_evaluated < MIN_EVALUATED:
+        return 0.0
+    return min(1.0, max(0.0, (direction_accuracy_pct / 100 - 0.5) * 2))
+
+
+def predictor_vote(expected_change_pct) -> Vote | None:
+    """Predicción a 7 días de FinancIA -> voto: ±10% esperado = ±1, acotado a (-1, 1] para no vetar."""
+    if (not isinstance(expected_change_pct, (int, float)) or isinstance(expected_change_pct, bool)
+            or not math.isfinite(expected_change_pct)):
+        return None
+    score = max(-0.999, min(1.0, expected_change_pct / 10))
+    return Vote("financia_predictor", score, f"cambio esperado {expected_change_pct:+.1f}% a 7 días")

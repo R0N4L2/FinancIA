@@ -3,9 +3,10 @@
 Mismas señales que BaselineTrend. Antes de comprar:
 1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >10 s, no se compra.
 2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 5h: voto opcional.
-3. Consenso ponderado con veto (trader/consensus.py).
-4. La capa de riesgo determinista de BaselineTrend tiene la última palabra.
-Cada decisión se guarda en model.ai_decisions.
+3. FinancIA: su predictor a 7 días (peso ganado por su acierto medido) y su sentimiento (peso 0 hasta medirlo).
+4. Consenso ponderado con veto (trader/consensus.py).
+5. La capa de riesgo determinista de BaselineTrend tiene la última palabra.
+Cada decisión se guarda en model.ai_decisions con todos los votos, para medir después cada fuente.
 """
 import logging
 import os
@@ -14,16 +15,18 @@ from datetime import datetime, timedelta
 from BaselineTrend import BaselineTrend
 from trader.ai_filter.client import ask_filter
 from trader.bench.dataset import features
-from trader.consensus import Vote, aggregate
+from trader.consensus import Vote, accuracy_weight, aggregate, predictor_vote
 from trader.db import connect
 
 logger = logging.getLogger(__name__)
 
 FILTER_URL = os.getenv("TRADER_AI_FILTER_URL", "http://127.0.0.1:8765")
 FILTER_TIMEOUT_S = 10.0
-WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0}
+WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0,
+           "committee:financia_sentiment": 0.0}  # sin peso hasta medir su acierto (DECISIONES.md)
 REQUIRED = {"local_filter"}
 COMMITTEE_MAX_AGE = timedelta(hours=5)
+PREDICTION_MAX_AGE = timedelta(hours=36)  # FinancIA predice una vez al día
 
 
 class AIFilterTrend(BaselineTrend):
@@ -49,14 +52,35 @@ class AIFilterTrend(BaselineTrend):
                         "ORDER BY split_part(source, ':', 1), ts DESC", (pair, now - COMMITTEE_MAX_AGE))
             return [Vote(f"committee:{src}", conf, action) for src, conf, action in cur.fetchall() if conf is not None]
 
-    def _log(self, conn, pair: str, allowed: bool, decision, filter_vote: Vote | None) -> None:
+    def _financia_predictor(self, conn, pair: str, now: datetime) -> tuple[list[Vote], float]:
+        """Última predicción de FinancIA para el par y el peso que se ha ganado con su acierto."""
+        if conn is None or not self._live():  # las predicciones guardadas son de hoy: mirarían al futuro
+            return [], 0.0
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass('financia.predictions')")
+            if cur.fetchone()[0] is None:
+                return [], 0.0
+            cur.execute("SELECT expected_change_pct FROM financia.predictions WHERE asset_class = 'crypto' "
+                        "AND symbol = %s AND created_at >= %s ORDER BY created_at DESC LIMIT 1",
+                        (pair, (now - PREDICTION_MAX_AGE).isoformat()))
+            row = cur.fetchone()
+            cur.execute("SELECT count(*), avg(CASE WHEN (actual_price > last_price) = (direction = 'bullish') "
+                        "THEN 100.0 ELSE 0.0 END) FROM financia.predictions "
+                        "WHERE asset_class = 'crypto' AND symbol = %s AND actual_price IS NOT NULL", (pair,))
+            n, acc = cur.fetchone()
+        vote = predictor_vote(row[0]) if row else None
+        return ([vote] if vote else []), accuracy_weight(n, float(acc) if acc is not None else None)
+
+    def _log(self, conn, pair: str, allowed: bool, decision, filter_vote: Vote | None,
+             votes: list[Vote]) -> None:
         if conn is None:
             return
         try:
             conn.execute("INSERT INTO model.ai_decisions (bot, symbol, model_name, allowed, confidence, reason) "
                          "VALUES (%s, %s, %s, %s, %s, %s)",
                          ("bot_ai", pair, filter_vote.reason.split()[0] if filter_vote else "none",
-                          allowed, decision.net, decision.reason))
+                          allowed, decision.net,
+                          decision.reason + " | " + " ".join(f"{v.source}={v.score:+.2f}" for v in votes)))
             conn.commit()
         except Exception as e:
             logger.warning("No se pudo registrar la decisión de IA: %s", e)
@@ -76,12 +100,14 @@ class AIFilterTrend(BaselineTrend):
         filter_vote = ask_filter(FILTER_URL, signal, FILTER_TIMEOUT_S) if signal else None
         conn = connect()
         try:
-            votes = ([filter_vote] if filter_vote else []) + self._committee_votes(conn, pair, current_time)
-            decision = aggregate(votes, WEIGHTS, REQUIRED)
+            predictor, predictor_weight = self._financia_predictor(conn, pair, current_time)
+            votes = (([filter_vote] if filter_vote else []) + self._committee_votes(conn, pair, current_time)
+                     + predictor)
+            decision = aggregate(votes, {**WEIGHTS, "financia_predictor": predictor_weight}, REQUIRED)
             allowed = decision.allow and super().confirm_trade_entry(
                 pair, order_type, amount, rate, time_in_force, current_time, entry_tag, side, **kwargs)
             logger.info("IA %s: %s (%s)", pair, "COMPRA" if allowed else "NO", decision.reason)
-            self._log(conn, pair, allowed, decision, filter_vote)
+            self._log(conn, pair, allowed, decision, filter_vote, votes)
             return allowed
         finally:
             if conn is not None:

@@ -1,58 +1,65 @@
-"""Base de datos histórica local (SQLite) — precios OHLCV de largo plazo (hasta 10 años).
+"""Base de datos histórica local (PostgreSQL) — precios OHLCV de largo plazo (hasta 10 años).
 
 Persiste velas diarias de crypto (CCXT) y acciones (yfinance) para no depender
 de llamadas en vivo cada vez que se necesita historia larga. Idempotente vía
 upsert: correr el backfill varias veces no duplica filas.
+
+Vive en el esquema `financia` del PostgreSQL local (`FINANCIA_DB_DSN`, por defecto la base
+`trader_ia` que también usa trading/trader-ia), así el trading lee este histórico sin copiarlo.
 """
 
-import os
-import sqlite3
+import warnings
+
 import pandas as pd
+import psycopg2
 
-_DB_DIR = os.path.join(os.path.dirname(__file__), "historical")
-_DB_PATH = os.path.join(_DB_DIR, "financia.db")
+from config import FINANCIA_DB_DSN
 
-_SCHEMA = """
+SCHEMA = "financia"
+
+_DDL = """
+CREATE SCHEMA IF NOT EXISTS {schema};
+SET search_path TO {schema};
+
 CREATE TABLE IF NOT EXISTS ohlcv (
     asset_class TEXT NOT NULL,
     symbol TEXT NOT NULL,
     timeframe TEXT NOT NULL,
-    ts INTEGER NOT NULL,
-    open REAL,
-    high REAL,
-    low REAL,
-    close REAL,
-    volume REAL,
+    ts BIGINT NOT NULL,
+    open DOUBLE PRECISION,
+    high DOUBLE PRECISION,
+    low DOUBLE PRECISION,
+    close DOUBLE PRECISION,
+    volume DOUBLE PRECISION,
     source TEXT,
     PRIMARY KEY (asset_class, symbol, timeframe, ts)
 );
-CREATE INDEX IF NOT EXISTS idx_ohlcv_lookup ON ohlcv (asset_class, symbol, timeframe, ts);
 
 CREATE TABLE IF NOT EXISTS predictions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id BIGSERIAL PRIMARY KEY,
     created_at TEXT NOT NULL,
     asset_class TEXT NOT NULL,
     symbol TEXT NOT NULL,
     horizon_days INTEGER NOT NULL,
-    last_price REAL NOT NULL,
-    predicted_price REAL NOT NULL,
+    last_price DOUBLE PRECISION NOT NULL,
+    predicted_price DOUBLE PRECISION NOT NULL,
     direction TEXT NOT NULL,
-    expected_change_pct REAL NOT NULL,
-    model_mape_pct REAL,
+    expected_change_pct DOUBLE PRECISION NOT NULL,
+    model_mape_pct DOUBLE PRECISION,
     target_date TEXT NOT NULL,
-    actual_price REAL,
+    actual_price DOUBLE PRECISION,
     evaluated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_predictions_pending ON predictions (target_date, actual_price);
 
 CREATE TABLE IF NOT EXISTS kpis (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id BIGSERIAL PRIMARY KEY,
     computed_at TEXT NOT NULL,
     asset_class TEXT NOT NULL,
     asset_type TEXT NOT NULL,
     symbol TEXT NOT NULL,
     kpi_name TEXT NOT NULL,
-    kpi_value REAL,
+    kpi_value DOUBLE PRECISION,
     kpi_unit TEXT,
     source TEXT
 );
@@ -60,11 +67,19 @@ CREATE INDEX IF NOT EXISTS idx_kpis_lookup ON kpis (asset_class, symbol, kpi_nam
 """
 
 
-def get_connection() -> sqlite3.Connection:
-    os.makedirs(_DB_DIR, exist_ok=True)
-    conn = sqlite3.connect(_DB_PATH)
-    conn.executescript(_SCHEMA)
+def get_connection():
+    """Conexión con el search_path apuntando al esquema de FinancIA (crea las tablas si faltan)."""
+    conn = psycopg2.connect(FINANCIA_DB_DSN)
+    with conn.cursor() as cur:
+        cur.execute(_DDL.format(schema=SCHEMA))
+    conn.commit()
     return conn
+
+
+def _read_sql(query: str, conn, params=None) -> pd.DataFrame:
+    with warnings.catch_warnings():  # pandas avisa con conexiones DBAPI que no son SQLAlchemy
+        warnings.simplefilter("ignore", UserWarning)
+        return pd.read_sql(query, conn, params=params)
 
 
 def init_db() -> None:
@@ -108,9 +123,10 @@ def upsert_ohlcv(df: pd.DataFrame, asset_class: str, symbol: str, timeframe: str
 
     conn = get_connection()
     try:
-        conn.executemany(
+        with conn.cursor() as cur:
+            cur.executemany(
             """INSERT INTO ohlcv (asset_class, symbol, timeframe, ts, open, high, low, close, volume, source)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT(asset_class, symbol, timeframe, ts) DO UPDATE SET
                    open=excluded.open, high=excluded.high, low=excluded.low,
                    close=excluded.close, volume=excluded.volume, source=excluded.source""",
@@ -127,16 +143,16 @@ def query_ohlcv(asset_class: str, symbol: str, timeframe: str = "1d",
     """Devuelve un DataFrame ordenado por fecha con las velas guardadas localmente."""
     conn = get_connection()
     try:
-        query = "SELECT ts, open, high, low, close, volume, source FROM ohlcv WHERE asset_class=? AND symbol=? AND timeframe=?"
+        query = "SELECT ts, open, high, low, close, volume, source FROM ohlcv WHERE asset_class=%s AND symbol=%s AND timeframe=%s"
         params: list = [asset_class, symbol, timeframe]
         if start_ts is not None:
-            query += " AND ts >= ?"
+            query += " AND ts >= %s"
             params.append(start_ts)
         if end_ts is not None:
-            query += " AND ts <= ?"
+            query += " AND ts <= %s"
             params.append(end_ts)
         query += " ORDER BY ts ASC"
-        df = pd.read_sql(query, conn, params=params)
+        df = _read_sql(query, conn, params=params)
     finally:
         conn.close()
 
@@ -149,10 +165,12 @@ def get_last_ts(asset_class: str, symbol: str, timeframe: str = "1d") -> int | N
     """Último timestamp (ms) guardado para ese símbolo, o None si no hay datos aún."""
     conn = get_connection()
     try:
-        row = conn.execute(
-            "SELECT MAX(ts) FROM ohlcv WHERE asset_class=? AND symbol=? AND timeframe=?",
-            (asset_class, symbol, timeframe),
-        ).fetchone()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT MAX(ts) FROM ohlcv WHERE asset_class=%s AND symbol=%s AND timeframe=%s",
+                (asset_class, symbol, timeframe),
+            )
+            row = cur.fetchone()
     finally:
         conn.close()
     return row[0] if row and row[0] is not None else None
@@ -162,7 +180,7 @@ def coverage_report() -> pd.DataFrame:
     """Cobertura real por símbolo: fecha más antigua, más reciente, y cantidad de velas."""
     conn = get_connection()
     try:
-        df = pd.read_sql(
+        df = _read_sql(
             """SELECT asset_class, symbol, timeframe, source,
                       MIN(ts) AS min_ts, MAX(ts) AS max_ts, COUNT(*) AS rows
                FROM ohlcv
@@ -189,16 +207,19 @@ def log_prediction(asset_class: str, symbol: str, horizon_days: int, last_price:
 
     conn = get_connection()
     try:
-        cur = conn.execute(
-            """INSERT INTO predictions
-               (created_at, asset_class, symbol, horizon_days, last_price, predicted_price,
-                direction, expected_change_pct, model_mape_pct, target_date)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (created.isoformat(), asset_class, symbol, horizon_days, last_price, predicted_price,
-             direction, expected_change_pct, model_mape_pct, target.date().isoformat()),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO predictions
+                   (created_at, asset_class, symbol, horizon_days, last_price, predicted_price,
+                    direction, expected_change_pct, model_mape_pct, target_date)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (created.isoformat(), asset_class, symbol, horizon_days, float(last_price), float(predicted_price),
+                 direction, float(expected_change_pct), None if model_mape_pct is None else float(model_mape_pct),
+                 target.date().isoformat()),
+            )
+            new_id = cur.fetchone()[0]
         conn.commit()
-        return cur.lastrowid
+        return new_id
     finally:
         conn.close()
 
@@ -208,8 +229,8 @@ def get_pending_predictions(as_of: "pd.Timestamp" = None) -> pd.DataFrame:
     cutoff = (as_of if as_of is not None else pd.Timestamp.now("UTC")).date().isoformat()
     conn = get_connection()
     try:
-        df = pd.read_sql(
-            "SELECT * FROM predictions WHERE actual_price IS NULL AND target_date <= ?",
+        df = _read_sql(
+            "SELECT * FROM predictions WHERE actual_price IS NULL AND target_date <= %s",
             conn, params=[cutoff],
         )
     finally:
@@ -221,10 +242,11 @@ def fill_actual(prediction_id: int, actual_price: float) -> None:
     """Completa el precio real observado para una predicción ya vencida."""
     conn = get_connection()
     try:
-        conn.execute(
-            "UPDATE predictions SET actual_price=?, evaluated_at=? WHERE id=?",
-            (actual_price, pd.Timestamp.now("UTC").isoformat(), prediction_id),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE predictions SET actual_price=%s, evaluated_at=%s WHERE id=%s",
+                (float(actual_price), pd.Timestamp.now("UTC").isoformat(), int(prediction_id)),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -237,13 +259,13 @@ def get_predictions(asset_class: str | None = None, symbol: str | None = None) -
         query = "SELECT * FROM predictions WHERE 1=1"
         params: list = []
         if asset_class:
-            query += " AND asset_class = ?"
+            query += " AND asset_class = %s"
             params.append(asset_class)
         if symbol:
-            query += " AND symbol = ?"
+            query += " AND symbol = %s"
             params.append(symbol)
         query += " ORDER BY created_at ASC"
-        df = pd.read_sql(query, conn, params=params)
+        df = _read_sql(query, conn, params=params)
     finally:
         conn.close()
     return df
@@ -256,9 +278,9 @@ def predictions_kpis(asset_class: str | None = None) -> pd.DataFrame:
         query = "SELECT * FROM predictions WHERE actual_price IS NOT NULL"
         params = []
         if asset_class:
-            query += " AND asset_class = ?"
+            query += " AND asset_class = %s"
             params.append(asset_class)
-        df = pd.read_sql(query, conn, params=params)
+        df = _read_sql(query, conn, params=params)
     finally:
         conn.close()
 
@@ -288,9 +310,10 @@ def save_kpis(rows: list[dict]) -> int:
 
     conn = get_connection()
     try:
-        conn.executemany(
+        with conn.cursor() as cur:
+            cur.executemany(
             """INSERT INTO kpis (computed_at, asset_class, asset_type, symbol, kpi_name, kpi_value, kpi_unit, source)
-               VALUES (:computed_at, :asset_class, :asset_type, :symbol, :kpi_name, :kpi_value, :kpi_unit, :source)""",
+               VALUES (%(computed_at)s, %(asset_class)s, %(asset_type)s, %(symbol)s, %(kpi_name)s, %(kpi_value)s, %(kpi_unit)s, %(source)s)""",
             rows,
         )
         conn.commit()
@@ -303,14 +326,14 @@ def get_latest_kpis(asset_class: str, symbol: str) -> pd.DataFrame:
     """Último valor de cada kpi_name para un símbolo (el snapshot más reciente por KPI)."""
     conn = get_connection()
     try:
-        df = pd.read_sql(
+        df = _read_sql(
             """SELECT k.* FROM kpis k
                INNER JOIN (
                    SELECT kpi_name, MAX(computed_at) AS max_computed_at
-                   FROM kpis WHERE asset_class=? AND symbol=?
+                   FROM kpis WHERE asset_class=%s AND symbol=%s
                    GROUP BY kpi_name
                ) latest ON k.kpi_name = latest.kpi_name AND k.computed_at = latest.max_computed_at
-               WHERE k.asset_class=? AND k.symbol=?
+               WHERE k.asset_class=%s AND k.symbol=%s
                ORDER BY k.kpi_name""",
             conn, params=[asset_class, symbol, asset_class, symbol],
         )
@@ -323,9 +346,9 @@ def get_kpi_history(asset_class: str, symbol: str, kpi_name: str) -> pd.DataFram
     """Serie de tiempo completa de un KPI puntual, para ver su evolución corrida a corrida."""
     conn = get_connection()
     try:
-        df = pd.read_sql(
+        df = _read_sql(
             """SELECT computed_at, kpi_value, kpi_unit, source FROM kpis
-               WHERE asset_class=? AND symbol=? AND kpi_name=?
+               WHERE asset_class=%s AND symbol=%s AND kpi_name=%s
                ORDER BY computed_at ASC""",
             conn, params=[asset_class, symbol, kpi_name],
         )

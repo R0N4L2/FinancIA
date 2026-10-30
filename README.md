@@ -13,8 +13,11 @@ Además del análisis, el repo incluye un sistema de trading **solo en simulaci�
   predictor LightGBM (FreqAI), filtro local de IA (≤2,5 GB RAM) con consenso ponderado y veto, y una capa
   de riesgo determinista. Dos bots en A/B: sin IA y con IA. Decisiones y benchmarks en `DECISIONES.md`.
 - **`trading/agents`** — agentes LangGraph (acciones y cripto) que actúan como comité de la capa lenta.
-- **Puentes** — el histórico de 10 años de FinancIA alimenta el riesgo de trader-ia, y los resultados de
-  trader-ia se sincronizan a Supabase para el dashboard.
+- **Una sola base de datos** — todo vive en el PostgreSQL local (`trader_ia`): FinancIA en el esquema
+  `financia`, el trading en `market`, `model`, `risk`, `portfolio` y los esquemas de cada bot.
+- **Integración** — el histórico de 10 años de FinancIA alimenta el riesgo de trader-ia; el predictor y el
+  sentimiento de FinancIA votan en el consenso del bot con IA (con peso según su acierto medido); y el
+  agente consulta el trading con la herramienta `get_trading_status` (solo lectura).
 
 Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -26,14 +29,12 @@ Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 - **Análisis de sentimiento** — Fear & Greed Index, noticias (CryptoPanic), Reddit, CoinGecko
 - **Noticias crypto multi-fuente** — CryptoPanic + CoinDesk RSS + CoinTelegraph RSS, deduplicadas y ordenadas por fecha
 - **Noticias de mercados bursátiles** — por ticker (Yahoo Finance) y búsquedas generales (Google News RSS)
-- **Base histórica local de hasta 10 años** — SQLite con velas diarias de crypto y acciones, persistidas vía backfill idempotente
+- **Base histórica local de hasta 10 años** — PostgreSQL local (esquema `financia`) con velas diarias de crypto y acciones, persistidas vía backfill idempotente
 - **Paper trading** — simulación de órdenes con portafolio virtual de $10,000 USDT
 - **Acciones tradicionales** — datos via Yahoo Finance (AAPL, TSLA, SPY, ETFs...)
 - **Order book** — profundidad de mercado y presión compradora/vendedora
 - **Dashboard web (local)** — interfaz Streamlit con gráficos Plotly interactivos
 - **KPIs financieros por tipo de activo (capa Gold)** — volatilidad, drawdown, Sharpe, RSI, Beta para todo el watchlist; PER/P-B/ROE/Dividend Yield/EV-EBITDA para acciones; AUM/expense ratio para ETFs; TVL/direcciones activas/oferta circulante on-chain para crypto. Snapshot append-only en cada corrida, para ver su evolución en el tiempo
-- **Sync a Supabase** — histórico OHLCV + predicciones + KPIs se replican a Postgres (Supabase) vía upsert idempotente
-- **Dashboard web (vivo, Vercel)** — Next.js en `web/`, lee de Supabase y se actualiza solo con cada corrida diaria
 
 ## Arquitectura
 
@@ -52,18 +53,19 @@ Agente-IA-Financiero/
 │   ├── market_data.py       # Datos OHLCV, ticker, orderbook via CCXT + yfinance
 │   ├── sentiment.py         # Fear & Greed, CryptoPanic, CoinGecko, Reddit, noticias crypto multi-fuente
 │   ├── market_news.py       # Noticias bursátiles: por ticker (yfinance) y búsqueda general (Google News RSS)
-│   ├── historical_db.py     # Base SQLite local: OHLCV histórico + tracking de predicciones + KPIs (capa Gold)
-│   ├── historical/          # financia.db (gitignored) — se genera con el backfill
+│   ├── historical_db.py     # PostgreSQL local (esquema financia): OHLCV histórico + predicciones + KPIs (capa Gold)
+│   ├── trading_status.py    # Estado del trading simulado de trader-ia (solo lectura) para el agente
+│   ├── trading_signals.py   # Sentimiento de FinancIA como voto del consenso de trader-ia
 │   ├── asset_types.py       # Clasifica símbolo → 'crypto' | 'stock' | 'etf'
 │   ├── asset_kpis.py        # Cálculo de KPIs universales + fetch de fundamentales/on-chain
-│   └── supabase_sync.py     # Sync SQLite → Supabase (Postgres) vía upsert idempotente
 ├── scripts/
 │   ├── backfill_historical.py # Backfill incremental de 10 años (stocks + crypto)
 │   ├── compute_kpis.py        # Calcula y guarda el snapshot de KPIs (capa Gold) por símbolo
 │   ├── log_predictions.py     # Corre el modelo ML diario y loguea la predicción
 │   ├── evaluate_predictions.py# Completa el precio real y calcula KPIs de acierto
-│   ├── sync_supabase.py       # Sube ohlcv + predictions + kpis a Supabase
-│   └── daily_run.bat          # Wrapper para Task Scheduler (backfill + kpis + log + evaluate + sync)
+│   ├── publish_trading_signals.py # Sentimiento -> comité de trader-ia (cada 4h, necesita ANTHROPIC_API_KEY)
+│   ├── daily_run.sh           # Corrida diaria en Linux (timer de systemd financia-daily)
+│   └── daily_run.bat          # Corrida diaria en Windows (Task Scheduler)
 ├── models/
 │   └── predictor.py         # Gradient Boosting + análisis técnico
 ├── utils/
@@ -71,10 +73,7 @@ Agente-IA-Financiero/
 ├── tests/                   # Suite pytest (historical_db, market_news, sentiment, run_tool)
 ├── exchanges/
 │   └── connector.py         # Motor de paper trading
-└── web/                     # Dashboard Next.js — lee de Supabase, se despliega en Vercel
-    ├── app/page.tsx          # Server Component: lista de símbolos vía RPC distinct_symbols()
-    ├── components/Dashboard.tsx # Client Component: selector + badge de tipo de activo + gráfico (recharts) + KPIs financieros + tabla
-    └── lib/supabase.ts       # Cliente supabase-js (anon key, solo lectura)
+└── trading/                 # Trading simulado con IA (ver docs/ARQUITECTURA.md)
 ```
 
 ## Herramientas del agente
@@ -101,7 +100,7 @@ Agente-IA-Financiero/
 
 ### Base histórica local (10 años)
 
-`scripts/backfill_historical.py` puebla `data/historical/financia.db` (SQLite, gitignored) con velas diarias:
+`scripts/backfill_historical.py` puebla la tabla `financia.ohlcv` del PostgreSQL local (`FINANCIA_DB_DSN`, por defecto `dbname=trader_ia`) con velas diarias:
 
 - **Acciones** (`connections.json["stocks_watchlist"]`): 10 años completos vía `yfinance` — sin limitaciones.
 - **Crypto** (`connections.json["watchlist"]`): backfill paginado vía CCXT sobre el exchange configurado. La cobertura real depende de cuánta historia tenga el exchange para cada par — **no todos los pares tienen 10 años**. Por ejemplo, en Binance, BTC/USDT y ETH/USDT alcanzan ~8.9 años (el exchange abrió en agosto 2017) y SOL/USDT solo ~5.9 años (el token no existía antes de 2020). El script imprime la cobertura real lograda por símbolo al finalizar — no se finge una cobertura de 10 años donde el activo no la tiene.
@@ -150,8 +149,6 @@ Siguiendo un esquema tipo medallón (Bronze/Silver = `ohlcv`/`predictions` dedup
 python scripts/compute_kpis.py
 ```
 
-El dashboard (`web/components/Dashboard.tsx`) muestra el último snapshot de cada KPI agrupado por categoría, junto con un indicador ▲/▼ comparando contra el snapshot anterior — solo se muestran los KPIs que realmente existen para el símbolo seleccionado.
-
 ### Automatización con Task Scheduler (Windows)
 
 `scripts/daily_run.bat` encadena backfill → log de predicciones → evaluación, activando el venv del proyecto. Para correrlo todos los días automáticamente:
@@ -163,34 +160,15 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd
 Register-ScheduledTask -TaskName "FinancIA_DailyRun" -Action $action -Trigger $trigger -Settings $settings -Force
 ```
 
+En Linux, `scripts/daily_run.sh` hace lo mismo y lo lanza el timer de systemd `financia-daily`
+(ver `trading/trader-ia/deploy/systemd/`).
+
 Los logs de cada corrida quedan en `logs/financia.log` (vía `utils/logging_config.py`).
-
-## Sync a Supabase + dashboard vivo en Vercel
-
-La base local (SQLite) sigue siendo la fuente de verdad. `scripts/sync_supabase.py` empuja `ohlcv`, `predictions` y `kpis` a un proyecto Supabase (Postgres) vía upsert (en el caso de `kpis`, `ON CONFLICT DO NOTHING` — son snapshots inmutables), y el dashboard Next.js en `web/` lee de ahí — así los datos y gráficos quedan disponibles en un link público, actualizándose solo con cada `daily_run.bat`.
-
-### 1. Backend (sync)
-
-1. En Supabase: **Project Settings → Database → Connection string** (modo *URI*, con el password de la base).
-2. Setear la variable de entorno localmente (no pegarla en el chat ni commitearla):
-   ```
-   setx SUPABASE_DB_URL "postgresql://postgres:<password>@<host>:5432/postgres"
-   ```
-   Abrir una terminal nueva para que la tome.
-3. `pip install -r requirements.txt` (agrega `psycopg2-binary`).
-4. Correr `python scripts/sync_supabase.py` una vez a mano — crea las tablas (`ohlcv`, `predictions`, `kpis`), la función `distinct_symbols()` y las políticas RLS de solo-lectura, y sincroniza lo que haya en la base local. Ya queda encadenado en `daily_run.bat`.
-
-Las tablas se crean con Row Level Security habilitado y una policy de `SELECT` pública — el dashboard usa la *anon key* (solo lectura); los *writes* solo pasan por la connection string directa (`SUPABASE_DB_URL`), que nunca se expone al frontend.
-
-### 2. Dashboard (`web/`)
-
-1. En Supabase: **Project Settings → API** — copiar `Project URL` y `anon public` key.
-2. Local: `cd web && npm install`, crear `web/.env.local` (a partir de `.env.example`) con `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`, y correr `npm run dev`.
-3. Deploy en Vercel: importar el repo de GitHub, y en **Project Settings → General → Root Directory** apuntar a `web` (el repo tiene el proyecto Next.js en un subdirectorio, no en la raíz). Agregar las mismas dos env vars (`NEXT_PUBLIC_*`) en **Project Settings → Environment Variables**. Cada push a la rama conectada dispara un deploy nuevo; los datos se refrescan solos (`revalidate = 300`) sin redeploy.
 
 ## Requisitos
 
 - Python 3.11+
+- PostgreSQL local con la base `trader_ia` (`createdb trader_ia`; el esquema `financia` se crea solo)
 - API key de [Anthropic](https://console.anthropic.com)
 - Keys de exchanges (opcionales — solo para datos privados; los datos públicos no requieren autenticación)
 
@@ -270,14 +248,14 @@ El dashboard se abre en `http://localhost:8501` con 7 pestañas:
 
 ## Tests
 
-Suite pytest (aislada — no toca `data/historical/financia.db` real ni hace llamadas de red):
+Suite pytest (aislada — usa un esquema temporal de PostgreSQL que borra al terminar, sin llamadas de red):
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
 
-Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), `data/market_news.py` (parseo de RSS), `data/sentiment.py` (dedup/orden/filtrado de noticias multi-fuente) y `agent/financial_agent.py::run_tool` (dispatcher de herramientas).
+Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), `data/market_news.py` (parseo de RSS), `data/sentiment.py` (dedup/orden/filtrado de noticias multi-fuente) `agent/financial_agent.py::run_tool` (dispatcher de herramientas) y la integración con el trading (`get_trading_status`, votos de sentimiento).
 
 ## Stack tecnológico
 
@@ -290,6 +268,7 @@ Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), 
 | Indicadores técnicos | ta-lib Python (`ta`) |
 | CLI | Rich |
 | Dashboard | Streamlit + Plotly |
+| Base de datos | PostgreSQL local (esquema `financia`) |
 | HTTP | httpx |
 
 ## Aviso legal

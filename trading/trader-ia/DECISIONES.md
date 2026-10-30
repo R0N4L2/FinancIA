@@ -40,3 +40,30 @@ Cualquier dato inválido o libro no disponible bloquea la entrada.
 
 El bot base (sin IA) arranca en dry-run 24/7 el 2026-10-29 a las 23:34 (esquema `bot_baseline`).
 La comparación A/B dura como mínimo 4 semanas desde que arranque también el bot con IA.
+
+## 2026-10-30 · Una sola base: PostgreSQL local (sin Supabase ni Vercel)
+
+La cuenta de Vercel venció; se eliminan el dashboard Next.js (`web/`), la sincronización con Supabase y el
+puente trader-ia → Supabase. FinancIA pasa de SQLite al esquema `financia` del mismo PostgreSQL (`trader_ia`).
+El histórico de 10 años se copia a `market.ohlcv` con una función SQL (`market.import_financia_history`):
++10.214 velas diarias, desde 2017 para BTC/ETH.
+
+## 2026-10-30 · Votos de FinancIA en el consenso: peso ganado por acierto
+
+| Fuente | Peso inicial | Cómo gana peso |
+|---|---|---|
+| `financia_predictor` (Gradient Boosting a 7 días) | 0 | ≥30 predicciones evaluadas del par y acierto de dirección > 50%: `peso = (acierto − 0,5) × 2` |
+| `committee:financia_sentiment` (Claude sobre F&G, noticias, Reddit) | 0 | Fijo en 0 hasta tener suficientes señales para medir su acierto |
+
+Ninguna de las dos puede vetar (el predictor se acota a −0,999). Todos los votos se guardan en
+`model.ai_decisions.reason` para medir cada fuente por separado.
+
+## 2026-10-30 · Benchmark de filtros locales (227 señales de la base, 2024-04 → 2026-10)
+
+| Modelo | Señales que deja pasar | Sin respuesta válida | Acierto de las que pasan (base 42,7%) | Latencia p50 / p95 | RAM |
+|---|---|---|---|---|---|
+| Qwen3-0.6B Q4 (genera texto) | 202 | 25 | 44,6% | 5,3 s / 12,8 s | 874 MB |
+| Llama-3.2-1B Q4 (genera texto) | 132 | 95 | 41,7% | 7,8 s / 19,8 s | ver results.jsonl |
+
+**Descartados:** el p95 supera el límite de 10 s (habría compras bloqueadas por tiempo), muchas respuestas no
+válidas, y la mejora de acierto es nula o negativa. Pendiente: Qwen3-1.7B (texto) y Qwen3-1.7B leído con jevify.

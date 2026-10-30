@@ -36,3 +36,19 @@ def test_failures_count_as_blocked():
 ])
 def test_parse_decision(text, expected):
     assert parse_decision(text) == expected
+
+
+@pytest.mark.parametrize("p_true, expected", [
+    (0.9, '{"allow": true, "confidence": 0.8}'),
+    (0.2, '{"allow": false, "confidence": 0.6}'),
+    (0.5, '{"allow": false, "confidence": 0.0}'),   # empate: no se opera
+])
+def test_noul_probability_to_decision(p_true, expected):
+    from trader.bench.run import noul_to_decision
+    assert parse_decision(noul_to_decision(p_true)) == parse_decision(expected)
+
+
+@pytest.mark.parametrize("bad", [None, float("nan"), 1.5, -0.1, "0.7"])
+def test_invalid_noul_gives_no_decision(bad):
+    from trader.bench.run import noul_to_decision
+    assert parse_decision(noul_to_decision(bad)) is None

@@ -1,10 +1,12 @@
 [Unit]
-Description=trader-ia: comité de la capa lenta (Claude y LLM local con AirLLM)
+Description=trader-ia: comité de la capa lenta (Claude, sentimiento de FinancIA y LLM local con AirLLM)
 
 [Service]
 Type=oneshot
 WorkingDirectory=%h/trader-ia
-ExecStart=-/bin/bash -c 'set -o pipefail; cd %h/trading-agents && %h/.local/bin/uv run python %h/trader-ia/trader/committee_claude.py run | (cd %h/trader-ia && .venv/bin/python -m trader.committee_claude store)'
+# Los pasos con "-" pueden fallar (p. ej. sin ANTHROPIC_API_KEY) sin impedir los siguientes
+ExecStart=-/bin/bash -c 'set -o pipefail; cd %h/FinancIA/trading/agents && %h/.local/bin/uv run python %h/trader-ia/trader/committee_claude.py run | (cd %h/trader-ia && .venv/bin/python -m trader.committee_claude store)'
+ExecStart=-/bin/bash -c 'cd %h/FinancIA && .venv/bin/python scripts/publish_trading_signals.py'
 ExecStart=/bin/bash -c 'cd %h/trader-ia/slow_llm && %h/.local/bin/uv run python committee.py ../models/Qwen3-8B'
 MemoryMax=2500M
 TimeoutStartSec=3h

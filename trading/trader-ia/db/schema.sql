@@ -216,3 +216,22 @@ LANGUAGE sql STABLE AS $$
     )
     SELECT p_method, p_days, -q.q05, -q.q01, -(SELECT avg(ret) FROM pr WHERE ret <= q.q05) FROM q
 $$;
+
+-- ─────────────────────── integración con FinancIA ───────────────────────
+-- FinancIA guarda su histórico diario de hasta 10 años en el esquema `financia` de esta misma base.
+-- Copia las velas diarias de cripto que falten en market.ohlcv (nunca pisa las de Freqtrade).
+CREATE OR REPLACE FUNCTION market.import_financia_history(p_symbols text[])
+RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE inserted bigint;
+BEGIN
+    IF to_regclass('financia.ohlcv') IS NULL THEN
+        RETURN 0;
+    END IF;
+    INSERT INTO market.ohlcv (symbol, timeframe, ts, open, high, low, close, volume)
+    SELECT symbol, '1d', to_timestamp(ts / 1000.0), open, high, low, close, volume
+    FROM financia.ohlcv
+    WHERE asset_class = 'crypto' AND timeframe = '1d' AND symbol = ANY(p_symbols)
+    ON CONFLICT DO NOTHING;
+    GET DIAGNOSTICS inserted = ROW_COUNT;
+    RETURN inserted;
+END $$;

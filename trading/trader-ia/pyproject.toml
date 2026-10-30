@@ -5,7 +5,8 @@ requires-python = ">=3.12"
 dependencies = [
     "arch>=8.0.0",
     "freqtrade[freqai]>=2026.9",
-    "llama-cpp-python>=0.3.36",
+    "jevify==0.1.0",
+    "llama-cpp-python[server]==0.3.36",
     "psycopg[binary]>=3.3.6",
     "pyportfolioopt>=1.6.0",
     "sqlalchemy>=2.1.6",
