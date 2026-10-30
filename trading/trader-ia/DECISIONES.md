@@ -89,3 +89,19 @@ temporal y cruce con resultados en una consulta, sin servicio ni RAM extra). `me
 
 **Decisión:** no mejora la selección (reduce la pérdida total solo por operar la mitad). Queda como voto
 `case_memory` con **peso 0** en el bot con IA, registrado para medirlo en vivo. No se ajusta k mirando estas señales.
+
+## 2026-10-30 · Límite del filtro local: 30 s (antes 10 s)
+
+En esta CPU (4 hilos, sin GPU) el modelo lee el prompt a ~25 tokens/s: una señal (~140 tokens) más la pregunta
+(~45) cuesta 8–9 s con Qwen3-1.7B, justo en el límite de 10 s. Con velas de 1h, esperar 30 s antes de comprar no
+cambia la entrada, así que el límite pasa a **30 s** (`FILTER_TIMEOUT_S` en el bot y `TIMEOUT_S` en el benchmark).
+La regla del plan se mantiene: si el modelo falla o supera el límite, no se compra.
+
+**jevify con llama.cpp nativo.** El servidor de llama-cpp-python reserva probabilidades para todo el vocabulario
+en cada posición (`logits_all`) y superó los 2,5 GB (systemd lo cortó por memoria, como debe). Se usa el binario
+oficial `llama-server` (llama.cpp b11986, CPU, verificado por SHA-256) en `bin/`, con un solo slot para reutilizar
+la caché del prefijo: con el estado en caché, cada pregunta extra cuesta 170–370 ms.
+
+Nota: Qwen3-0.6B, Llama-3.2-1B y Qwen3-1.7B (texto) se midieron con el límite de 10 s, y parte de sus fallos fueron
+por tiempo. Los dos primeros siguen descartados porque las señales que dejan pasar no son mejores. Qwen3-1.7B (texto)
+falló casi siempre por tiempo, así que se vuelve a medir con 30 s.

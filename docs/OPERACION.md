@@ -59,6 +59,6 @@ Cada ejecución añade una línea a `user_data/bench/results.jsonl` (latencia p5
 |---|---|---|
 | El bot no compra nunca | VaR o pesos con más de 48h (el riesgo bloquea) | `systemctl --user start trader-risk` y revisar su log |
 | `Riesgo bloquea …: exposición` en el log | Ya hay ~30% del capital invertido | Normal: es el límite |
-| `IA …: falta voto obligatorio: local_filter` | Filtro caído o más lento de 10 s | `systemctl --user status trader-ai-filter` |
+| `IA …: falta voto obligatorio: local_filter` | Filtro caído o más lento de 30 s | `systemctl --user status trader-ai-filter` |
 | El comité no deja votos de Claude | `ANTHROPIC_API_KEY` vacía en `trading/agents/.env` | Escribir la clave (a mano, nunca en git) |
 | `PostgreSQL no disponible` | Servicio parado | `sudo systemctl start postgresql` |

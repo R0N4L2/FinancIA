@@ -57,6 +57,6 @@ provenance:
   author: trader-ia
   created: '2026-10-30'
   status: draft
-  launch: .venv/bin/python -m llama_cpp.server --model models/Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8090 --n_ctx 2048 --logits_all false
+  launch: .venv/bin/python -m llama_cpp.server --model models/Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8090 --n_ctx 1280
   notes:
   - Filtro de compras del bot con IA. Lectura sí/no directa de los logits (sin generar texto).

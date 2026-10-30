@@ -1,7 +1,7 @@
 """Estrategia base + consenso de IA antes de cada compra (bot_ai del A/B).
 
 Mismas señales que BaselineTrend. Antes de comprar:
-1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >10 s, no se compra.
+1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >30 s, no se compra.
 2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 9h (se reúne cada 8h): voto opcional.
 3. FinancIA: su predictor a 7 días (peso ganado por su acierto medido) y su sentimiento (peso 0 hasta medirlo).
    Memoria de casos parecidos (pgvector): rendimiento a 24h de las 50 situaciones más parecidas (peso 0).
@@ -23,7 +23,7 @@ from trader.memory.cases import case_vote
 logger = logging.getLogger(__name__)
 
 FILTER_URL = os.getenv("TRADER_AI_FILTER_URL", "http://127.0.0.1:8765")
-FILTER_TIMEOUT_S = 10.0
+FILTER_TIMEOUT_S = 30.0  # velas de 1h: 30 s de espera no cambian la entrada
 WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0,
            "committee:financia_sentiment": 0.0,  # sin peso hasta medir su acierto (DECISIONES.md)
            "case_memory": 0.0}                   # benchmark: no mejora la media por operación

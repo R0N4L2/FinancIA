@@ -25,7 +25,7 @@ flowchart TB
         SLOW["Capa lenta · cada 8h<br/>Claude + AirLLM + sentimiento"]
         MED["Capa media<br/>GARCH · VaR MC · HRP · LightGBM"]
         MEM["Memoria de casos<br/>pgvector · 50 vecinos"]
-        FAST["Capa rápida<br/>filtro local ≤2,5 GB · ≤10 s"]
+        FAST["Capa rápida<br/>filtro local ≤2,5 GB · ≤30 s"]
         CONS{"Consenso<br/>ponderado + veto"}
         RISK["Capa de riesgo<br/>reglas fijas, sin IA"]
         FT["Freqtrade dry-run<br/>bot sin IA vs bot con IA"]
@@ -65,7 +65,7 @@ flowchart TB
 |---|---|---|---|
 | Lenta | cada 8h | Comité: agentes de Claude (técnico, noticias, debate, trader), LLM local grande con AirLLM y sentimiento de FinancIA. Cada uno deja un voto por activo en `model.committee_views` (válido 9h) | Sus votos son opcionales: se decide sin ellos |
 | Media | cada vela de 1h / cada día | GARCH(1,1)-t, VaR Monte Carlo, pesos HRP; predictor LightGBM (FreqAI), predictor de FinancIA a 7 días y memoria de casos parecidos (pgvector) | Sin VaR o pesos frescos (<48h) no se opera |
-| Rápida | cada señal de compra | Filtro local de IA (servicio aparte, `MemoryMax=2500M`) | Voto obligatorio: sin respuesta válida en 10 s, no se compra |
+| Rápida | cada señal de compra | Filtro local de IA (servicio aparte, `MemoryMax=2500M`) | Voto obligatorio: sin respuesta válida en 30 s, no se compra |
 
 ## Recorrido de una compra (bot con IA)
 
@@ -77,7 +77,7 @@ sequenceDiagram
     participant C as Consenso
     participant R as Capa de riesgo
     S->>S: señal base (cruce EMA20/50 sobre EMA200, RSI, ADX)
-    S->>F: indicadores + contexto BTC (timeout 10 s)
+    S->>F: indicadores + contexto BTC (timeout 30 s)
     F-->>S: voto [-1, 1] o nada
     S->>DB: votos del comité (<9h), predicción de FinancIA (<36h) y 50 casos parecidos (pgvector)
     S->>C: votos + pesos (el predictor, según su acierto)

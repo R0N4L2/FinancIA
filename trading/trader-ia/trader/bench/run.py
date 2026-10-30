@@ -22,7 +22,7 @@ from .metrics import filter_report, parse_decision
 
 SIGNALS = ROOT / "user_data" / "bench" / "signals.jsonl"
 RESULTS = ROOT / "user_data" / "bench" / "results.jsonl"
-TIMEOUT_S = 10.0  # en vivo, pasado este tiempo la operación no se abre
+TIMEOUT_S = 30.0  # igual que el bot con IA (FILTER_TIMEOUT_S): pasado este tiempo la operación no se abre
 
 SYSTEM = ("Eres un filtro de riesgo para compras spot de criptomonedas en velas de 1h. Recibes una señal de "
           "compra de una estrategia de cruce de medias y sus indicadores. Decide si dejarla pasar. "
@@ -72,7 +72,7 @@ def noul_to_decision(p_true) -> str:
 def jevify_backend(url: str):
     import httpx
     client = httpx.Client(base_url=url.rstrip("/"), timeout=TIMEOUT_S)
-    model = client.get("/v1/models").json()["data"][0]["id"]
+    model = client.get("/v1/models").json()["models"][0]["name"]  # formato de la API de Jev
 
     def ask(sig: dict) -> str:
         r = client.post("/v1/systemone", json={

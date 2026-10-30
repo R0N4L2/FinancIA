@@ -1,0 +1,168 @@
+schema_version: 1
+model:
+  name: qwen3-1.7b
+  kind: endpoint
+  revision: unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q4_K_M.gguf
+endpoint:
+  base_url: http://127.0.0.1:8090/v1
+  dialect: llamacpp
+  timeout_s: 900.0
+template:
+  mode: raw
+  state: '{state}'
+  state_end: ''
+  raw: '<|im_start|>system
+
+    You are a cautious risk filter for spot crypto buy signals on 1h candles. Most of these signals lose
+    money. Answer typed questions about the signal with a single token.<|im_end|>
+
+    <|im_start|>user
+
+    Signal:
+
+    {state}
+
+
+    {question}<|im_end|>
+
+    <|im_start|>assistant
+
+    <think>
+
+
+    </think>
+
+
+    '
+  kwargs: {}
+  image_marker: <__media_vEZFgnfztpCxE7VRpGYmDuoPvFVZA56R__>
+  questions:
+    choice: 'Question: {instructions}
+
+      Options:
+
+      {options}
+
+      Answer with the identifier of the best option.'
+    option_line: '{identifier}. {key}{description}'
+    description_sep: ': '
+    score: 'Question: {instructions}
+
+      Levels:
+
+      {levels}
+
+      Answer with the identifier of the level that applies.'
+    level_line: '{identifier}. {text}'
+    noul: 'Question: {instructions}
+
+      Answer with exactly one word, yes or no.'
+    choice_strategy: identifiers
+answers:
+  noul:
+    'true':
+    - text: 'yes'
+      id: 9693
+    - text: 'Yes'
+      id: 9454
+    - text: ' yes'
+      id: 9834
+    - text: ' Yes'
+      id: 7414
+    'false':
+    - text: 'no'
+      id: 2152
+    - text: 'No'
+      id: 2753
+    - text: ' no'
+      id: 902
+    - text: ' No'
+      id: 2308
+  identifiers:
+  - - text: A
+      id: 32
+    - text: ' A'
+      id: 362
+  - - text: B
+      id: 33
+    - text: ' B'
+      id: 425
+  - - text: C
+      id: 34
+    - text: ' C'
+      id: 356
+  - - text: D
+      id: 35
+    - text: ' D'
+      id: 422
+readout:
+  rung: auto
+  top_k: 20
+  permutation: none
+  permutation_calls: 1
+probe:
+  kind: endpoint
+  model: qwen3-1.7b
+  dialect: llamacpp
+  backend_version: b11986-22183e51f
+  max_context: 2048
+  modalities:
+  - text
+  rungs:
+  - top_k
+  - equal_bias
+  - top_k_floor
+  top_k_cap: null
+  logprobs_post_bias: true
+  prefill_honored: null
+  template_kwargs_honored: null
+  token_ids_verified: true
+  answer_tokens:
+    'yes': 9693
+    'Yes': 9454
+    ' yes': 9834
+    ' Yes': 7414
+    'no': 2152
+    'No': 2753
+    ' no': 902
+    ' No': 2308
+    A: 32
+    ' A': 362
+    B: 33
+    ' B': 425
+    C: 34
+    ' C': 356
+    D: 35
+    ' D': 422
+  multi_token_answers: []
+  cache:
+    block_tokens: 1
+    first_ms: 11385.881113999858
+    second_ms: 157.06189999946218
+    cached_tokens: 943
+    warm_prefix_tokens: 920
+    warm_reuse_tokens: 920
+  fanout:
+    concurrency: 1
+    concurrent_ms: 167.8802740007086
+    sequential_ms: 373.90959600088536
+  slots: 1
+  probed_at: '2026-10-30T05:42:43+00:00'
+  notes:
+  - grammar accepted but the reported probabilities are not constrained by it; the grammar rung is not
+    proven on this build
+  - server media marker '<__media_vEZFgnfztpCxE7VRpGYmDuoPvFVZA56R__>' written into template.image_marker;
+    llama.cpp draws a new one per process unless LLAMA_MEDIA_MARKER is set at launch, so pin it or re-probe
+    after every restart
+  - 'image part rejected: POST http://127.0.0.1:8090/completion returned 400: Multimodal data provided,
+    but model does not support multimodal requests.'
+  image_marker: <__media_vEZFgnfztpCxE7VRpGYmDuoPvFVZA56R__>
+provenance:
+  author: trader-ia
+  created: '2026-10-30'
+  status: probed
+  launch: bin/llama-b11986/llama-b11986/llama-server -m models/Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1
+    --port 8090 -c 2048 -t 4 -np 1
+  notes:
+  - Filtro de compras del bot con IA. Lectura sí/no directa de los logits (sin generar texto).
+  scorecards: []

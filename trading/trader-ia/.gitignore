@@ -16,3 +16,4 @@ user_data/risk_latest.json
 user_data/*.sqlite*
 ai_filter.env
 *.env
+bin/
