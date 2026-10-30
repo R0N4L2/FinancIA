@@ -1,8 +1,8 @@
 [Unit]
-Description=trader-ia: comité cada 4 horas
+Description=trader-ia: comité cada 8 horas
 
 [Timer]
-OnCalendar=*-*-* 00/4:30:00 UTC
+OnCalendar=*-*-* 00/8:30:00 UTC
 Persistent=true
 
 [Install]

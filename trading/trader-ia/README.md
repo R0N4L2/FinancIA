@@ -30,7 +30,7 @@ sudo loginctl enable-linger "$USER"     # que sigan corriendo sin sesión abiert
 | `trader-ai` + `trader-ai-filter` | Bot con IA (esquema `bot_ai`) y su filtro local, con `MemoryMax=2500M` |
 | `trader-data.timer` | Velas nuevas cada hora |
 | `trader-risk.timer` | Riesgo y cartera cada día |
-| `trader-committee.timer` | Comité cada 4h: Claude (necesita `ANTHROPIC_API_KEY` en `trading/agents/.env`) y LLM local con AirLLM |
+| `trader-committee.timer` | Comité cada 8h: Claude (necesita `ANTHROPIC_API_KEY` en `trading/agents/.env`) y LLM local con AirLLM |
 
 El filtro lee el modelo de `ai_filter.env` (no versionado): `AI_FILTER_MODEL=models/<modelo>.gguf`.
 

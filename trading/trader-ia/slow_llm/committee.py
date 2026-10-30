@@ -1,4 +1,4 @@
-"""Comité local de la capa lenta: un LLM grande (AirLLM, en CPU) opina cada 4h sobre cada activo.
+"""Comité local de la capa lenta: un LLM grande (AirLLM, en CPU) opina cada 8h sobre cada activo.
 
 Hace UNA pasada del modelo por activo y lee las probabilidades de "Yes"/"No" en los logits
 (no genera texto: con AirLLM en CPU cada pasada lee el modelo entero del disco).

@@ -1,4 +1,4 @@
-"""Publica el sentimiento de FinancIA de los pares de trading/trader-ia como voto del comité (cada 4h).
+"""Publica el sentimiento de FinancIA de los pares de trading/trader-ia como voto del comité (cada 8h).
 
 Usa Claude (agent/sentiment_analyzer.py): sin ANTHROPIC_API_KEY no hace nada.
 Uso: python scripts/publish_trading_signals.py

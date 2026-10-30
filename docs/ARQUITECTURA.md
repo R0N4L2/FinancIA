@@ -1,34 +1,50 @@
-# Arquitectura de FinancIA + trading
+# Arquitectura
 
-FinancIA analiza; `trading/` simula la ejecución con riesgo controlado. **Nada opera con dinero real**:
-todo el trading es paper o dry-run, y el paso a real solo lo puede dar el dueño del proyecto a mano.
+FinancIA analiza mercados; `trading/` simula la ejecución con riesgo controlado. **Nada opera con dinero
+real**: todo el trading es paper o dry-run, y el paso a real solo lo puede dar el dueño del proyecto a mano.
 Todo vive en **un solo PostgreSQL local** (base `trader_ia`), sin servicios en la nube.
 
-```
-┌───────────────────────────── FinancIA (raíz) ─────────────────────────────┐
-│ agente Claude (18 herramientas) · noticias · sentimiento · KPIs · Streamlit│
-│ predictor ML a 7 días · histórico de 10 años                               │
-│        ▲ get_trading_status (solo lectura)          │ escribe               │
-└────────┼────────────────────────────────────────────┼──────────────────────┘
-         │                                            ▼
-┌────────┴──────────────── PostgreSQL local · base trader_ia ─────────────────┐
-│ financia.*   ohlcv (10 años) · predictions · kpis                           │
-│ market.*     ohlcv (Freqtrade + histórico de FinancIA) · funding · F&G      │
-│ model.*      predicciones · comité · decisiones de IA · runs                │
-│ risk.*       VaR/CVaR en SQL · volatilidad · drawdown · VaR Monte Carlo     │
-│ portfolio.*  pesos HRP / inverso de volatilidad / mínima varianza           │
-│ bot_baseline.* · bot_ai.*   operaciones de cada bot (Freqtrade)             │
-└────────▲────────────────────────────────────────────────────────────────────┘
-         │ lee y escribe
-┌────────┴──────────────────────── trading/trader-ia ─────────────────────────┐
-│ Lento 4h   comité: Claude (trading/agents) + AirLLM local + sentimiento de  │
-│            FinancIA ──► model.committee_views                               │
-│ Medio      GARCH(1,1)-t, VaR Monte Carlo, HRP · predictor LightGBM (FreqAI) │
-│            · predictor de FinancIA a 7 días                                 │
-│ Rápido     filtro local (≤2,5 GB RAM, ≤10 s) ──► consenso ponderado + veto │
-│ Riesgo     reglas fijas sin IA: exposición, pérdida diaria, VaR, liquidez   │
-│ Ejecución  Freqtrade dry-run: bot_baseline (sin IA) vs bot_ai (A/B ≥4 sem.)  │
-└─────────────────────────────────────────────────────────────────────────────┘
+## Vista general
+
+```mermaid
+flowchart TB
+    subgraph FIN["FinancIA (raíz del repo)"]
+        AG["Agente Claude<br/>18 herramientas"]
+        SENT["Sentimiento<br/>F&G · noticias · Reddit"]
+        PRED["Predictor ML<br/>a 7 días"]
+        HIST["Backfill 10 años<br/>CCXT + yfinance"]
+    end
+
+    subgraph PG["PostgreSQL local · base trader_ia"]
+        F[("financia.*<br/>ohlcv · predictions · kpis")]
+        M[("market.* · model.*<br/>risk.* · portfolio.*")]
+        B[("bot_baseline.* · bot_ai.*")]
+    end
+
+    subgraph TR["trading/trader-ia"]
+        SLOW["Capa lenta · cada 8h<br/>Claude + AirLLM + sentimiento"]
+        MED["Capa media<br/>GARCH · VaR MC · HRP · LightGBM"]
+        FAST["Capa rápida<br/>filtro local ≤2,5 GB · ≤10 s"]
+        CONS{"Consenso<br/>ponderado + veto"}
+        RISK["Capa de riesgo<br/>reglas fijas, sin IA"]
+        FT["Freqtrade dry-run<br/>bot sin IA vs bot con IA"]
+    end
+
+    HIST --> F
+    PRED --> F
+    SENT -->|voto| M
+    F -->|import_financia_history| M
+    F -->|predictor: voto| CONS
+    M --> MED
+    SLOW --> M
+    M -->|votos del comité| CONS
+    FAST --> CONS
+    MED --> RISK
+    CONS --> RISK
+    RISK --> FT
+    FT --> B
+    M -. solo lectura .-> AG
+    B -. solo lectura .-> AG
 ```
 
 ## Piezas
@@ -36,30 +52,61 @@ Todo vive en **un solo PostgreSQL local** (base `trader_ia`), sin servicios en l
 | Carpeta | Qué es | Entorno |
 |---|---|---|
 | raíz | FinancIA: agente de análisis, histórico, KPIs, predictor, dashboard Streamlit | `.venv` + `requirements.txt` |
-| `trading/agents` | Agentes LangGraph de acciones y cripto. En trader-ia hacen de comité de la capa lenta | `uv` |
-| `trading/trader-ia` | Freqtrade + modelos de riesgo y cartera + filtro, consenso y capa de riesgo | `uv` |
-| `trading/trader-ia/slow_llm` | LLM grande en CPU con AirLLM (entorno aparte por PyTorch) | `uv` |
+| [`trading/agents`](../trading/agents) | Agentes LangGraph de acciones y cripto. En trader-ia hacen de comité de la capa lenta | `uv` |
+| [`trading/trader-ia`](../trading/trader-ia) | Freqtrade + modelos de riesgo y cartera + filtro, consenso y capa de riesgo | `uv` |
+| [`trading/trader-ia/slow_llm`](../trading/trader-ia/slow_llm) | LLM grande en CPU con AirLLM (entorno aparte por PyTorch) | `uv` |
 
-## Cómo se combinan
+## Las tres velocidades
+
+| Capa | Frecuencia | Qué hace | Si falla |
+|---|---|---|---|
+| Lenta | cada 8h | Comité: agentes de Claude (técnico, noticias, debate, trader), LLM local grande con AirLLM y sentimiento de FinancIA. Cada uno deja un voto por activo en `model.committee_views` (válido 9h) | Sus votos son opcionales: se decide sin ellos |
+| Media | cada vela de 1h / cada día | GARCH(1,1)-t, VaR Monte Carlo, pesos HRP; predictor LightGBM (FreqAI) y predictor de FinancIA a 7 días | Sin VaR o pesos frescos (<48h) no se opera |
+| Rápida | cada señal de compra | Filtro local de IA (servicio aparte, `MemoryMax=2500M`) | Voto obligatorio: sin respuesta válida en 10 s, no se compra |
+
+## Recorrido de una compra (bot con IA)
+
+```mermaid
+sequenceDiagram
+    participant S as Estrategia (vela 1h)
+    participant F as Filtro local
+    participant DB as PostgreSQL
+    participant C as Consenso
+    participant R as Capa de riesgo
+    S->>S: señal base (cruce EMA20/50 sobre EMA200, RSI, ADX)
+    S->>F: indicadores + contexto BTC (timeout 10 s)
+    F-->>S: voto [-1, 1] o nada
+    S->>DB: votos del comité (<9h) y predicción de FinancIA (<36h)
+    S->>C: votos + pesos (el predictor, según su acierto)
+    C-->>S: veto / falta voto obligatorio / media ponderada
+    S->>R: exposición ≤30%, pérdida del día <2%, VaR, liquidez
+    R-->>S: compra o no (cualquier error = no)
+    S->>DB: model.ai_decisions con todos los votos
+```
+
+## Cómo se combinan FinancIA y el trading
 
 | Integración | Dirección | Dónde |
 |---|---|---|
 | Histórico de 10 años alimenta VaR, GARCH y pesos | `financia.ohlcv` → `market.ohlcv` | función SQL `market.import_financia_history`, cada hora |
-| Predictor a 7 días vota en el consenso | `financia.predictions` → bot_ai | `AIFilterTrend._financia_predictor`; peso = acierto medido |
-| Sentimiento vota en el consenso | FinancIA → `model.committee_views` | `scripts/publish_trading_signals.py`, cada 4h; peso 0 hasta medirlo |
+| Predictor a 7 días vota en el consenso | `financia.predictions` → bot con IA | `AIFilterTrend._financia_predictor`; peso = acierto medido |
+| Sentimiento vota en el consenso | FinancIA → `model.committee_views` | `scripts/publish_trading_signals.py`, cada 8h; peso 0 hasta medirlo |
 | El agente consulta el trading | trader-ia → agente | herramienta `get_trading_status` (conexión de solo lectura) |
 
 **Peso ganado por acierto.** Una fuente nueva vota desde el primer día, pero con peso 0: su voto se guarda en
 `model.ai_decisions` y no mueve la decisión. El predictor de FinancIA gana peso solo con ≥30 predicciones
 evaluadas y acierto de dirección > 50%: `peso = (acierto − 0,5) × 2`. El sentimiento sigue en 0 hasta que haya
-datos suficientes para medirlo (ver `trading/trader-ia/DECISIONES.md`).
+datos suficientes para medirlo. Ver [`DECISIONES.md`](../trading/trader-ia/DECISIONES.md).
 
 ## Principios
 
 1. **La IA nunca construye órdenes.** Los modelos emiten votos en [-1, 1]; el consenso (`trader/consensus.py`)
    los agrega y la capa de riesgo determinista (`trader/risk_gate.py`) tiene la última palabra.
-2. **Fallo = no operar.** Si el filtro local falla, tarda más de 10 s o responde algo inválido, no se compra.
-   Cualquier excepción en la comprobación de entrada también bloquea la compra.
+2. **Fallo = no operar.** Filtro caído, lento o con respuesta inválida, dato NaN, VaR ausente o caducado,
+   libro de órdenes no disponible o cualquier excepción en la comprobación de entrada: no se compra.
 3. **Medir antes de creer.** Cada capa se compara contra la estrategia base sin IA; si no mejora, se desactiva
    y queda registrado en `DECISIONES.md`.
 4. **Sin mirar al futuro.** En backtest no se usan el VaR, el comité ni las predicciones de hoy.
+
+Más detalle: [Base de datos](BASE_DE_DATOS.md) · [Instalación](INSTALACION.md) · [Operación](OPERACION.md) ·
+[Seguridad](SEGURIDAD.md).

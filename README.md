@@ -19,7 +19,16 @@ Además del análisis, el repo incluye un sistema de trading **solo en simulaci�
   sentimiento de FinancIA votan en el consenso del bot con IA (con peso según su acierto medido); y el
   agente consulta el trading con la herramienta `get_trading_status` (solo lectura).
 
-Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [Arquitectura](docs/ARQUITECTURA.md) | Capas, recorrido de una compra, cómo se combinan FinancIA y el trading (diagramas) |
+| [Instalación](docs/INSTALACION.md) | Desde cero en Linux: PostgreSQL, entornos, datos, modelos, servicios |
+| [Operación](docs/OPERACION.md) | Servicios y horarios, logs, A/B, backtest, benchmark, problemas frecuentes |
+| [Base de datos](docs/BASE_DE_DATOS.md) | Esquemas, tablas, funciones SQL de riesgo y consultas útiles |
+| [Seguridad](docs/SEGURIDAD.md) | Solo simulación, la IA no ejecuta, reglas que fallan cerrado, secretos |
+| [Decisiones](trading/trader-ia/DECISIONES.md) | Qué se decidió, con qué datos y cuándo (benchmarks, backtests) |
 
 ## Características
 
@@ -47,7 +56,7 @@ Agente-IA-Financiero/
 ├── connections.json         # Configuración de exchanges y watchlist
 ├── agent/
 │   ├── financial_agent.py   # Agente Claude con agentic loop
-│   ├── tools.py             # Definición de las 17 herramientas
+│   ├── tools.py             # Definición de las 18 herramientas
 │   └── sentiment_analyzer.py# Síntesis de señal IA (COMPRAR/MANTENER/VENDER)
 ├── data/
 │   ├── market_data.py       # Datos OHLCV, ticker, orderbook via CCXT + yfinance
@@ -63,7 +72,7 @@ Agente-IA-Financiero/
 │   ├── compute_kpis.py        # Calcula y guarda el snapshot de KPIs (capa Gold) por símbolo
 │   ├── log_predictions.py     # Corre el modelo ML diario y loguea la predicción
 │   ├── evaluate_predictions.py# Completa el precio real y calcula KPIs de acierto
-│   ├── publish_trading_signals.py # Sentimiento -> comité de trader-ia (cada 4h, necesita ANTHROPIC_API_KEY)
+│   ├── publish_trading_signals.py # Sentimiento -> comité de trader-ia (cada 8h, necesita ANTHROPIC_API_KEY)
 │   ├── daily_run.sh           # Corrida diaria en Linux (timer de systemd financia-daily)
 │   └── daily_run.bat          # Corrida diaria en Windows (Task Scheduler)
 ├── models/
@@ -97,6 +106,7 @@ Agente-IA-Financiero/
 | `get_stock_news` | Noticias recientes de un ticker específico (Yahoo Finance) |
 | `get_market_news` | Noticias generales de mercado por búsqueda libre (Google News RSS) |
 | `get_price_history_db` | Consulta el histórico local de hasta 10 años (crypto/acciones) sin pegarle a la API en vivo |
+| `get_trading_status` | Estado del trading simulado de `trading/trader-ia` (bots del A/B, VaR, cartera, decisiones de IA), solo lectura |
 
 ### Base histórica local (10 años)
 
@@ -255,7 +265,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), `data/market_news.py` (parseo de RSS), `data/sentiment.py` (dedup/orden/filtrado de noticias multi-fuente) `agent/financial_agent.py::run_tool` (dispatcher de herramientas) y la integración con el trading (`get_trading_status`, votos de sentimiento).
+Cubre `data/historical_db.py` (esquema, upsert idempotente, predicciones/KPIs), `data/market_news.py` (parseo de RSS), `data/sentiment.py` (dedup/orden/filtrado de noticias multi-fuente), `agent/financial_agent.py::run_tool` (dispatcher de herramientas) y la integración con el trading (`get_trading_status`, votos de sentimiento).
 
 ## Stack tecnológico
 

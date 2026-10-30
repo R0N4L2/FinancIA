@@ -1,7 +1,7 @@
-"""Comité de Claude (capa lenta, cada 4h): reutiliza los agentes de ~/trading-agents en modo dry-run.
+"""Comité de Claude (capa lenta, cada 8h): reutiliza los agentes de FinancIA/trading/agents en modo dry-run.
 
 Se ejecuta en dos pasos para no mezclar entornos:
-    cd ~/trading-agents && uv run python ~/trader-ia/trader/committee_claude.py run > views.json
+    cd ~/FinancIA/trading/agents && uv run python ~/trader-ia/trader/committee_claude.py run > views.json
     cd ~/trader-ia && uv run python -m trader.committee_claude store < views.json
 `run` lanza el grafo de agentes (técnico, noticias, debate, trader) sin ejecutar ni guardar órdenes y
 emite su opinión por activo. `store` la guarda en model.committee_views (source='claude').

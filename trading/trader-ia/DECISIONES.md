@@ -67,3 +67,10 @@ Ninguna de las dos puede vetar (el predictor se acota a −0,999). Todos los vot
 
 **Descartados:** el p95 supera el límite de 10 s (habría compras bloqueadas por tiempo), muchas respuestas no
 válidas, y la mejora de acierto es nula o negativa. Pendiente: Qwen3-1.7B (texto) y Qwen3-1.7B leído con jevify.
+
+## 2026-10-30 · Velas de 1h (no 30m) y comité cada 8h
+
+Backtest de la base con velas de 30 minutos: mejor en desarrollo (−7,3% frente a −11,4%), pero **peor en el
+periodo reservado 2026** (−1,3%, PF 0,87, frente a +2,1%, PF 1,31 con 1h), con casi el doble de operaciones y
+comisiones. Se mantienen las velas de 1h. El comité pasa de cada 4h a **cada 8h** (la mitad de coste de Claude);
+su voto vale 9h para no caducar entre reuniones.

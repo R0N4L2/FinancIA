@@ -1,0 +1,81 @@
+# Instalación (Linux)
+
+Probado en Ubuntu 24.04 con 7 GB de RAM y 4 núcleos, sin GPU. Todo corre en local.
+
+## 1. Requisitos del sistema
+
+```bash
+sudo apt install -y postgresql postgresql-contrib git build-essential
+curl -LsSf https://astral.sh/uv/install.sh | sh        # gestor de Python (uv)
+sudo -u postgres createuser --createdb "$USER"         # tu usuario en PostgreSQL, sin contraseña (socket local)
+createdb trader_ia
+```
+
+## 2. Código
+
+```bash
+git clone https://github.com/R0N4L2/FinancIA.git ~/FinancIA
+cd ~/FinancIA
+```
+
+## 3. FinancIA (raíz)
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+cp .env.example .env                                   # ANTHROPIC_API_KEY: la escribes tú
+.venv/bin/python scripts/backfill_historical.py        # 10 años de histórico -> esquema financia
+.venv/bin/python -m pytest
+```
+
+## 4. trader-ia
+
+```bash
+cd ~/FinancIA/trading/trader-ia
+uv sync                                                # incluye Freqtrade, FreqAI, llama-cpp-python (compila ~10 min)
+psql -d trader_ia -f db/schema.sql
+uv run freqtrade download-data --userdir user_data -c user_data/config.json \
+    --timeframes 1h 4h 1d --timerange 20230101-
+uv run python db/load_ohlcv.py                         # velas de Freqtrade -> market.ohlcv
+uv run python -m trader.bridges.history                # histórico de FinancIA -> market.ohlcv
+uv run python -m trader.jobs risk                      # GARCH, VaR Monte Carlo, pesos de cartera
+uv run pytest
+ln -s ~/FinancIA/trading/trader-ia ~/trader-ia         # las unidades de systemd usan esta ruta
+```
+
+## 5. Comité de la capa lenta
+
+```bash
+cd ~/FinancIA/trading/agents && uv sync && cp .env.example .env   # ANTHROPIC_API_KEY aquí también
+cd ~/FinancIA/trading/trader-ia/slow_llm && uv sync               # AirLLM + PyTorch CPU (entorno aparte)
+```
+
+## 6. Modelos de IA locales (opcional, no se versionan)
+
+Se descargan en `trading/trader-ia/models/`. Los candidatos, su tamaño y por qué se eligió cada uno están en
+[`DECISIONES.md`](../trading/trader-ia/DECISIONES.md).
+
+```bash
+cd ~/FinancIA/trading/trader-ia/models
+curl -LO https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf   # 1,1 GB
+cd .. && uv run hf download Qwen/Qwen3-8B --local-dir models/Qwen3-8B                          # 16,4 GB (AirLLM)
+```
+
+## 7. Servicios 24/7
+
+```bash
+cp ~/FinancIA/trading/trader-ia/deploy/systemd/* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now trader-baseline.service trader-data.timer trader-risk.timer \
+    trader-committee.timer financia-daily.timer
+sudo loginctl enable-linger "$USER"                    # que sigan corriendo sin sesión abierta
+```
+
+El bot con IA (`trader-ai` + `trader-ai-filter`) se arranca cuando hay un filtro elegido:
+
+```bash
+echo "AI_FILTER_MODEL=models/<modelo>.gguf" > ~/FinancIA/trading/trader-ia/ai_filter.env
+systemctl --user enable --now trader-ai-filter.service trader-ai.service
+```
+
+Siguiente: [Operación](OPERACION.md).

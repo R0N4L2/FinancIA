@@ -2,7 +2,7 @@
 
 Mismas señales que BaselineTrend. Antes de comprar:
 1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >10 s, no se compra.
-2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 5h: voto opcional.
+2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 9h (se reúne cada 8h): voto opcional.
 3. FinancIA: su predictor a 7 días (peso ganado por su acierto medido) y su sentimiento (peso 0 hasta medirlo).
 4. Consenso ponderado con veto (trader/consensus.py).
 5. La capa de riesgo determinista de BaselineTrend tiene la última palabra.
@@ -25,7 +25,7 @@ FILTER_TIMEOUT_S = 10.0
 WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0,
            "committee:financia_sentiment": 0.0}  # sin peso hasta medir su acierto (DECISIONES.md)
 REQUIRED = {"local_filter"}
-COMMITTEE_MAX_AGE = timedelta(hours=5)
+COMMITTEE_MAX_AGE = timedelta(hours=9)  # el comité se reúne cada 8h
 PREDICTION_MAX_AGE = timedelta(hours=36)  # FinancIA predice una vez al día
 
 
