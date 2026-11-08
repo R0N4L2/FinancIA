@@ -3,6 +3,8 @@
 - Cada hora (:03 UTC): velas nuevas -> PostgreSQL, histórico de FinancIA y memoria de casos.
 - Cada día (00:20 UTC): GARCH, VaR Monte Carlo y pesos de cartera.
 Si un paso falla, se saltan los siguientes de esa tarea (dependen de él) pero el planificador sigue.
+Al arrancar corre todas las tareas una vez (como `Persistent=true` de systemd): si el PC estuvo apagado,
+los datos y el riesgo se ponen al día enseguida en vez de esperar al próximo horario.
 
 Uso: python -m trader.scheduler
 """
@@ -19,7 +21,7 @@ FT = ["freqtrade"]
 JOBS_DEF = [
     ("datos", 3, None, [
         FT + ["download-data", "--userdir", "user_data", "-c", "user_data/config.json",
-              "--timeframes", "1h", "4h", "1d", "--days", "5"],
+              "--timeframes", "1h", "4h", "1d", "--timerange", "20231201-"],  # solo baja lo que falta
         ["python", "db/load_ohlcv.py"],
         ["python", "-m", "trader.bridges.history"],
         ["python", "-m", "trader.memory.cases", "build"],
@@ -62,8 +64,15 @@ def run_job(job: Job, runner: Callable[[list[str]], int] = _run) -> bool:
     return True
 
 
+def catch_up(jobs: list[Job], runner: Callable[[list[str]], int] = _run) -> None:
+    """Pone al día todas las tareas al arrancar (son idempotentes: repetirlas no duplica nada)."""
+    for j in jobs:
+        run_job(j, runner)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    catch_up(JOBS)
     pending = {j.name: next_run(datetime.now(timezone.utc), j.minute, j.hour) for j in JOBS}
     for j in JOBS:
         log.info("%s: próxima ejecución %s", j.name, pending[j.name].isoformat())

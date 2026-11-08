@@ -2,7 +2,7 @@
 
 Hace UNA pasada del modelo por activo y lee las probabilidades de "Yes"/"No" en los logits
 (no genera texto: con AirLLM en CPU cada pasada lee el modelo entero del disco).
-El voto es P(yes) - P(no) en [-1, 1] y se guarda en model.committee_views con source='airllm:<modelo>'.
+El voto es P(yes) - P(no), acotado a (-1, 1] para no vetar, y se guarda en model.committee_views con source='airllm:<modelo>'.
 Es un voto más para el consenso, nunca una orden.
 
 Uso: uv run python committee.py ../models/Qwen3-8B [--symbols BTC/USDT,ETH/USDT]
@@ -51,7 +51,7 @@ def yes_no_score(model, tokenizer, context: dict) -> float:
         logits = model(input_ids=ids).logits[0, -1].float()
     yes, no = (tokenizer.encode(w, add_special_tokens=False)[0] for w in ("Yes", "No"))
     p_yes, p_no = torch.softmax(logits[[yes, no]], dim=0).tolist()
-    return p_yes - p_no
+    return max(-0.999, p_yes - p_no)  # -1 exacto es un veto: el comité local opina, no veta
 
 
 def main() -> None:

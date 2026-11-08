@@ -110,7 +110,7 @@ def run(kind: str, target: str) -> dict:
     signals = [json.loads(line) for line in SIGNALS.read_text().splitlines() if line]
     ask = {"gguf": gguf_backend, "claude": claude_backend, "jevify": jevify_backend,
            "memory": memory_backend}[kind](target)
-    allowed, latencies = [], []
+    allowed, latencies, detail = [], [], []
     for sig in signals:
         t0 = time.perf_counter()
         try:
@@ -122,6 +122,11 @@ def run(kind: str, target: str) -> dict:
             decision = None  # demasiado lento = no se opera
         allowed.append(decision[0] if decision else None)
         latencies.append(ms)
+        detail.append({"signal_ts": sig["signal_ts"], "pair": sig["pair"], "profit_ratio": sig["profit_ratio"],
+                       "score": (decision[1] if decision[0] else -decision[1]) if decision else None,
+                       "ms": round(ms)})
+    (RESULTS.parent / f"detail_{kind}_{Path(target).name}.jsonl").write_text(
+        "\n".join(json.dumps(d) for d in detail) + "\n")  # voto por señal, para calibrar (trader.bench.calibrate)
     report = {"model": Path(target).name, "kind": kind,
               **filter_report([s["profit_ratio"] for s in signals], allowed, latencies, round(peak_ram_mb()))}
     with RESULTS.open("a") as f:

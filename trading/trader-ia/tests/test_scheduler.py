@@ -30,3 +30,11 @@ def test_failing_step_stops_the_job_but_not_the_scheduler():
 
 def test_successful_job():
     assert run_job(Job("ok", minute=0, steps=[["a"], ["b"]]), runner=lambda cmd: 0) is True
+
+
+def test_catch_up_runs_every_job_once_at_startup():
+    from trader.scheduler import catch_up
+    ran = []
+    jobs = [Job("a", minute=3, steps=[["x"]]), Job("b", minute=20, hour=0, steps=[["y"]])]
+    catch_up(jobs, runner=lambda cmd: ran.append(cmd) or 0)
+    assert ran == [["x"], ["y"]]
