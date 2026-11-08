@@ -17,3 +17,4 @@ user_data/*.sqlite*
 ai_filter.env
 *.env
 bin/
+user_data/reports/
