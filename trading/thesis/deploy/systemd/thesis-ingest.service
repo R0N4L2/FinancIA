@@ -1,13 +1,14 @@
 [Unit]
-Description=thesis: contexto macro y noticias de World Intel MCP -> PostgreSQL (esquema intel)
+Description=thesis: contexto (World Intel MCP + RSS) -> intel, y base de conocimiento (CocoIndex + txtai)
 After=postgresql.service
 
 [Service]
 Type=oneshot
 WorkingDirectory=%h/FinancIA/trading/thesis
 ExecStart=%h/FinancIA/trading/thesis/.venv/bin/thesis ingest
+ExecStart=%h/FinancIA/trading/thesis/.venv/bin/thesis index
 # Código 2 = alguna herramienta falló pero el resto se guardó: no es un fallo del servicio
 SuccessExitStatus=2
 TimeoutStartSec=15min
-MemoryMax=600M
+MemoryMax=1500M
 Nice=10

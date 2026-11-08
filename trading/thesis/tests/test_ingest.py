@@ -65,13 +65,26 @@ class FakeClient:
 @pytest.mark.asyncio
 async def test_one_failing_tool_does_not_stop_the_rest(conn, monkeypatch):
     monkeypatch.setattr(conn, "commit", lambda: None)   # ingest confirma por herramienta; aquí no debe quedar nada
+    from thesis.ingest.rss import FEEDS
+
+    async def fake_fetch(feed):   # copias reales de los feeds; el BCE falla a propósito
+        if feed.name == "ecb":
+            raise ConnectionError("caído")
+        return (FIX / f"rss_{feed.name}.xml").read_bytes()
+
     report = await ingest(FakeClient(broken="intel_yield_curve"), conn, schema="test_intel",
-                          now=datetime(2026, 11, 8, 5, tzinfo=timezone.utc))
-    assert report["errors"] == {"intel_yield_curve": "TimeoutError"}
+                          now=datetime(2026, 11, 8, 5, tzinfo=timezone.utc), feeds=FEEDS, fetch=fake_fetch)
+    assert report["errors"] == {"intel_yield_curve": "TimeoutError", "rss:ecb": "ConnectionError"}
+    with conn.cursor() as cur:
+        cur.execute("SELECT category, count(*) FROM test_intel.news GROUP BY 1")
+        cats = dict(cur.fetchall())
+    assert cats.get("crypto", 0) > 0 and cats.get("central_bank", 0) > 0
     assert report["observations"] > 0 and report["news"] > 0
     assert report["stale"] and all(s.startswith("cb.") for s in report["stale"])   # tipos oficiales caducados
 
 
 def test_selected_tools_are_the_documented_ones():
+    from thesis.ingest.run import NEWS_CATEGORIES
     assert set(TOOLS) == {"intel_macro_signals", "intel_yield_curve", "intel_central_bank_rates",
-                          "intel_net_liquidity", "intel_market_quotes", "intel_crypto_quotes", "intel_news_feed"}
+                          "intel_net_liquidity", "intel_market_quotes", "intel_crypto_quotes"}
+    assert NEWS_CATEGORIES == ("finance", "energy", "geopolitics", "government")

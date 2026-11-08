@@ -18,6 +18,16 @@ async def test_every_selected_tool_returns_normalizable_real_data():
         for name, (args, normalizer) in TOOLS.items():
             rows = normalizer(await client.call(name, args, timeout=120))
             assert rows, f"{name} no devolvió datos normalizables"
+        from thesis.ingest.run import NEWS_CATEGORIES
+        for c in NEWS_CATEGORIES:
+            assert n.from_news(await client.call("intel_news_feed", {"category": c, "limit": 5}, 120), c), c
     now = datetime.now(timezone.utc)
     fresh = [o for o in rows if isinstance(o, n.Observation) and not n.is_stale(o, now)]
     assert isinstance(fresh, list)
+
+
+@pytest.mark.asyncio
+async def test_every_rss_feed_answers_with_news():
+    from thesis.ingest.rss import FEEDS, fetch, parse_feed
+    for feed in FEEDS:
+        assert parse_feed(await fetch(feed), feed.name, feed.category), feed.name

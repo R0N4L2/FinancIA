@@ -2,6 +2,8 @@
 
   thesis status    configuración, base de datos y trazas
   thesis ingest    contexto macro y noticias de World Intel MCP -> esquema intel
+  thesis index     noticias -> embeddings (CocoIndex, incremental) -> índice híbrido (txtai)
+  thesis search Q  búsqueda híbrida en la base de conocimiento (--k, --since AAAA-MM-DD, --category)
 
 Las fases siguientes añaden `pending`, `approve <id>` y `reject <id>` (confirmación humana).
 """
@@ -70,11 +72,64 @@ def ingest() -> int:
     return 2 if report["errors"] else 0
 
 
+def index() -> int:
+    import psycopg
+
+    from .knowledge.flow import app
+    from .knowledge.search import KnowledgeIndex
+    from .telemetry import init_tracing
+
+    s = load_settings()
+    tracer = init_tracing(s.phoenix_endpoint)
+
+    async def update():
+        h = app().update()
+        await h
+        return h.stats()
+
+    with tracer.start_as_current_span("knowledge.index"):
+        stats = asyncio.run(update())
+        proc = stats.by_component.get("_process") if hasattr(stats, "by_component") else None
+        if proc:
+            print(f"CocoIndex: {proc.num_adds} nuevas, {proc.num_reprocesses} recalculadas, "
+                  f"{proc.num_deletes} borradas, {proc.num_unchanged} sin cambios")
+        idx = KnowledgeIndex(s.db_dsn)
+        with psycopg.connect(s.db_dsn, connect_timeout=5) as conn:
+            r = idx.sync(conn)
+        idx.close()
+    print(f"txtai: {r['indexed']} indexadas, {r['deleted']} borradas, {r['total']} en total")
+    return 0
+
+
+def search(query: str, k: int, since: str | None, category: str | None) -> int:
+    from .knowledge.search import KnowledgeIndex
+
+    s = load_settings()
+    idx = KnowledgeIndex(s.db_dsn)
+    hits = idx.search(query, k=k, category=category, since=since)
+    idx.close()
+    if not hits:
+        print("Sin resultados (¿has ejecutado thesis ingest y thesis index?)")
+    for h in hits:   # texto de noticias: dato no fiable, se muestra tal cual, nunca se ejecuta
+        print(f"[{h['score']:.3f}] {str(h['published_at'])[:16]} · {h['source']} · {h['title']}\n        {h['link']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="thesis", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["status", "ingest"])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status")
+    sub.add_parser("ingest")
+    sub.add_parser("index")
+    p = sub.add_parser("search")
+    p.add_argument("query")
+    p.add_argument("--k", type=int, default=5)
+    p.add_argument("--since")
+    p.add_argument("--category")
     args = parser.parse_args(argv)
-    return {"status": status, "ingest": ingest}[args.command]()
+    if args.command == "search":
+        return search(args.query, args.k, args.since, args.category)
+    return {"status": status, "ingest": ingest, "index": index}[args.command]()
 
 
 if __name__ == "__main__":

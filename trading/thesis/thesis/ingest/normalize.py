@@ -152,7 +152,7 @@ def from_crypto(payload) -> list[Observation]:
     return out
 
 
-def from_news(payload) -> list[NewsItem]:
+def from_news(payload, default_category: str = "general") -> list[NewsItem]:
     seen, out = set(), []
     for it in _dict(payload, "items") or []:
         if not isinstance(it, dict):
@@ -165,5 +165,5 @@ def from_news(payload) -> list[NewsItem]:
             continue
         seen.add(nid)
         out.append(NewsItem(nid, _ts(it.get("published")), clean_text(it.get("source")) or "rss",
-                            clean_text(it.get("category")) or "general", title, link, clean_text(it.get("summary"))))
+                            clean_text(it.get("category")) or default_category, title, link, clean_text(it.get("summary"))))
     return out

@@ -13,7 +13,7 @@ riesgo de `trading/trader-ia`. Arquitectura general: [docs/ARQUITECTURA.md](../.
 |---|---|---|
 | 0 · Base | Configuración (solo paper, revisor ≠ analista, límites), logging JSON con `trace_id`, trazas OpenTelemetry → Phoenix, esquema `thesis`, CLI `thesis status` | ✅ |
 | 1 · Ingesta | World Intel MCP → esquema `intel` (observaciones fechadas + noticias); OHLCV sigue en `market.ohlcv`. `thesis ingest` | ✅ |
-| 2 · Conocimiento | CocoIndex (incremental) → txtai sobre pgvector | pendiente |
+| 2 · Conocimiento | Noticias → CocoIndex (embeddings incrementales, `knowledge.news` + HNSW) → txtai (búsqueda híbrida en `knowledge_search`). `thesis index`, `thesis search` | ✅ |
 | 3 · RAG agéntico | Elige fuente/herramienta y reintenta si la evidencia es débil | pendiente |
 | 4 · Decisión | Analista (`claude-sonnet-5-5`) → tesis, sin ejecutar | pendiente |
 | 5 · Control | Guard determinista → revisor (`claude-opus-5-5`) → `thesis approve/reject` | pendiente |
@@ -54,13 +54,31 @@ uv run thesis ingest                      # ~6 s: 7 herramientas -> intel.observ
 | `intel_central_bank_rates` | `cb.<país>.policy_rate` (**hoy caducados**: tabla interna del servidor de 2025, sin `FRED_API_KEY`) |
 | `intel_market_quotes` | `index.gspc`, `index.ixic`, `index.n225`, … |
 | `intel_crypto_quotes` | `crypto.<símbolo>.price`, `crypto.<símbolo>.market_cap` |
-| `intel_news_feed` | `intel.news` (categoría finance, deduplicadas por enlace, HTML eliminado) |
+| `intel_news_feed` | `intel.news`: categorías finance, energy, geopolitics, government (deduplicadas, sin HTML) |
+| RSS propio (`ingest/rss.py`) | `intel.news`: **crypto** (CoinDesk, CoinTelegraph) y **central_bank** (Fed, BCE) |
 
 Cada observación guarda la **fecha que describe**, no la de descarga, y `thesis ingest` avisa de las series
 **caducadas** (más de 3 días; 21 la liquidez semanal; 120 los tipos oficiales). Una herramienta que falla no
 detiene al resto (código de salida 2). La vista `intel.latest` da el último valor de cada serie y su antigüedad.
 
-Para que corra cada hora (opcional, lo activas tú):
+### Fase 2: base de conocimiento (CocoIndex + txtai)
+
+```bash
+uv run thesis index                       # CocoIndex: solo embebe lo nuevo/cambiado; txtai: sincroniza por hash
+uv run thesis search "bitcoin ETF flows" --k 5 [--since 2026-11-01] [--category crypto]
+```
+
+| Pieza | Qué hace | Dónde |
+|---|---|---|
+| Modelo | `BAAI/bge-small-en-v1.5` (MIT, 134 MB, 384 dim., CPU ~50 textos/s); a las consultas se les añade la instrucción de BGE | caché de Hugging Face |
+| CocoIndex 1.0.26 | `intel.news` → título + resumen → embedding normalizado → `knowledge.news` con índice HNSW (coseno). Incremental: lo ya indexado no se recalcula, lo borrado desaparece | estado en `~/.local/state/thesis/cocoindex.db` |
+| txtai 9.14 | Búsqueda **híbrida**: pgvector (semántica) + texto de PostgreSQL (palabras clave) + filtros SQL (`category`, `published_at`). Reutiliza los vectores de CocoIndex: el modelo solo procesa las consultas | esquema `knowledge_search`; configuración en `~/.local/state/thesis/index-knowledge_search` |
+
+Detalles de integración: txtai no puede fijar el esquema con psycopg 3, así que el `search_path` va en la URL
+(`esquema,public`, porque el tipo `vector` vive en `public`); la función de vectores se pasa directamente, sin activar
+`ALLOW_RESOLVE_TRANSFORM`; y el índice solo se confirma en PostgreSQL al guardarlo (`save`).
+
+Para que corra cada hora (opcional, lo activas tú): ingesta + indexación.
 
 ```bash
 cp deploy/systemd/thesis-ingest.* ~/.config/systemd/user/ && systemctl --user daemon-reload
@@ -83,11 +101,12 @@ systemctl --user enable --now thesis-ingest.timer
 
 ## Supuestos y riesgos pendientes
 
-- RAM: Phoenix usa ~500 MB (límite 700 MB). Con los bots, el planificador y PostgreSQL queda margen; el modelo
-  de embeddings de la fase 2 debe ser pequeño (CPU).
+- RAM: Phoenix ~500 MB; `thesis index` ~600–900 MB mientras corre (modelo + PyTorch CPU), luego se libera.
 - Coste: Opus como revisor es caro; la fase 7 medirá el coste real por decisión.
 - World Intel MCP: revisado (sin ejecución de comandos fuera de sus tests, solo APIs públicas, claves opcionales).
   Los tipos de los bancos centrales vienen de una tabla interna desactualizada: se marcan como caducados.
 - El texto de las noticias es **dato no fiable**: en las fases 3–4 se pasará al modelo marcado como tal, nunca como instrucciones.
+- Las fuentes mandan: sin noticias cripto ni de bancos centrales la búsqueda no encontraba nada útil para tesis
+  cripto; por eso se añadieron los RSS propios. La calidad del RAG depende de ampliar fuentes, no del modelo.
 - Las fases 3–5 necesitan `ANTHROPIC_API_KEY`.
 - Las trazas guardan prompts y respuestas: no salen del PC, pero conviene no meter datos personales en ellas.
