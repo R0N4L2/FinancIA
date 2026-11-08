@@ -24,6 +24,8 @@ erDiagram
 | `model` | trader-ia | Predicciones, volatilidad, comité, decisiones de IA, registro de modelos |
 | `risk` | trader-ia (`trader.jobs risk`) | VaR Monte Carlo + funciones de riesgo en SQL |
 | `portfolio` | trader-ia (`trader.jobs risk`) | Pesos objetivo por método |
+| `intel` | agente de tesis (`thesis ingest`) | Contexto macro de World Intel MCP: observaciones fechadas (VIX, DXY, curva de tipos, liquidez, tipos oficiales, índices, cripto) y noticias |
+| `thesis` | agente de tesis | Tesis, revisiones, confirmaciones humanas y cartera paper propia |
 | `memory` | trader-ia (`trader.memory.cases`) | Memoria de casos parecidos con **pgvector**: cada vela de 1h como vector + su resultado a 24h |
 | `bot_baseline`, `bot_ai` | Freqtrade | Operaciones, órdenes y cartera de cada bot del A/B |
 
@@ -94,6 +96,12 @@ FROM (SELECT c.fwd_ret FROM memory.cases c, q
 ```
 
 pgvector lo activa un superusuario una sola vez: `sudo -u postgres psql -d trader_ia -c "CREATE EXTENSION IF NOT EXISTS vector"`.
+
+```sql
+-- Contexto macro actual y su antigüedad (agente de tesis, esquema intel)
+SELECT series, round(value::numeric, 3) AS valor, unit, observed_at::date AS fecha, date_part('day', age)::int AS dias
+FROM intel.latest WHERE series ~ '^(macro|rates\.us10y|spread|liquidity\.us_net)' ORDER BY series;
+```
 
 El esquema completo de trader-ia está en [`trading/trader-ia/db/schema.sql`](../trading/trader-ia/db/schema.sql);
 el de FinancIA se crea solo al conectar (`data/historical_db.py`).

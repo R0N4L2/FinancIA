@@ -1,8 +1,12 @@
-"""CLI del agente de tesis. Fase 0: `thesis status` (configuración, base de datos y trazas).
+"""CLI del agente de tesis.
+
+  thesis status    configuración, base de datos y trazas
+  thesis ingest    contexto macro y noticias de World Intel MCP -> esquema intel
 
 Las fases siguientes añaden `pending`, `approve <id>` y `reject <id>` (confirmación humana).
 """
 import argparse
+import asyncio
 import urllib.request
 
 from .config import load_settings
@@ -41,11 +45,36 @@ def status() -> int:
     return 0 if ok else 1
 
 
+def ingest() -> int:
+    import psycopg
+
+    from .ingest.run import ingest as run_ingest
+    from .ingest.world_intel import WorldIntelClient
+    from .telemetry import init_tracing
+
+    s = load_settings()
+    tracer = init_tracing(s.phoenix_endpoint)
+
+    async def go() -> dict:
+        with tracer.start_as_current_span("ingest.world_intel"):
+            async with WorldIntelClient() as client:
+                with psycopg.connect(s.db_dsn, connect_timeout=5) as conn:
+                    return await run_ingest(client, conn)
+
+    report = asyncio.run(go())
+    print(f"Observaciones nuevas: {report['observations']} · Noticias nuevas: {report['news']}")
+    if report["stale"]:
+        print(f"Caducadas (guardadas con su fecha real): {', '.join(sorted(set(report['stale'])))}")
+    if report["errors"]:
+        print(f"Herramientas con fallo: {report['errors']}")
+    return 2 if report["errors"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="thesis", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["status"])
+    parser.add_argument("command", choices=["status", "ingest"])
     args = parser.parse_args(argv)
-    return {"status": status}[args.command]()
+    return {"status": status, "ingest": ingest}[args.command]()
 
 
 if __name__ == "__main__":

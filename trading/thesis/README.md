@@ -12,7 +12,7 @@ riesgo de `trading/trader-ia`. Arquitectura general: [docs/ARQUITECTURA.md](../.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 · Base | Configuración (solo paper, revisor ≠ analista, límites), logging JSON con `trace_id`, trazas OpenTelemetry → Phoenix, esquema `thesis`, CLI `thesis status` | ✅ |
-| 1 · Ingesta | World Intel MCP (macro, tipos, bancos centrales, SEC) + mercado → esquema común | pendiente |
+| 1 · Ingesta | World Intel MCP → esquema `intel` (observaciones fechadas + noticias); OHLCV sigue en `market.ohlcv`. `thesis ingest` | ✅ |
 | 2 · Conocimiento | CocoIndex (incremental) → txtai sobre pgvector | pendiente |
 | 3 · RAG agéntico | Elige fuente/herramienta y reintenta si la evidencia es débil | pendiente |
 | 4 · Decisión | Analista (`claude-sonnet-5-5`) → tesis, sin ejecutar | pendiente |
@@ -29,7 +29,42 @@ cp .env.example .env                      # ANTHROPIC_API_KEY la escribes tú (f
 psql -d trader_ia -f db/thesis.sql        # esquema thesis
 docker compose up -d phoenix              # trazas en http://127.0.0.1:6006 (proyecto "thesis")
 uv run thesis status
-uv run pytest
+uv run pytest                             # RUN_LIVE=1 uv run pytest tests/test_live.py  -> contra las APIs reales
+```
+
+### Fase 1: ingesta de contexto (World Intel MCP)
+
+World Intel MCP no está en PyPI: se instala aparte, aislado y **fijado al commit revisado** `fdebf9a` (2026-10-18).
+Solo recibe `PATH` y su carpeta de caché: ninguna clave ni variable del agente. Usa APIs públicas sin clave.
+
+```bash
+git clone https://github.com/marc-shade/world-intel-mcp.git vendor/world-intel-mcp
+git -C vendor/world-intel-mcp checkout fdebf9a8de6e00ed688053dd647cafedc179708b
+uv venv --python 3.12 vendor/world-intel-mcp/.venv
+uv pip install --python vendor/world-intel-mcp/.venv/bin/python -e vendor/world-intel-mcp
+psql -d trader_ia -f db/intel.sql
+uv run thesis ingest                      # ~6 s: 7 herramientas -> intel.observations / intel.news
+```
+
+| Herramienta | Series (`intel.observations`) |
+|---|---|
+| `intel_macro_signals` | `macro.fear_greed`, `macro.dxy`, `macro.vix`, `macro.gold`, `rates.us10y`, `crypto.btc_dominance` |
+| `intel_yield_curve` | `rates.us3m` … `rates.us30y`, `spread.us3m10y`, `spread.us2s10s` (si viene), `curve.inverted` |
+| `intel_net_liquidity` | `liquidity.us_net`, `liquidity.fed_assets`, `liquidity.tga`, `liquidity.reverse_repo` |
+| `intel_central_bank_rates` | `cb.<país>.policy_rate` (**hoy caducados**: tabla interna del servidor de 2025, sin `FRED_API_KEY`) |
+| `intel_market_quotes` | `index.gspc`, `index.ixic`, `index.n225`, … |
+| `intel_crypto_quotes` | `crypto.<símbolo>.price`, `crypto.<símbolo>.market_cap` |
+| `intel_news_feed` | `intel.news` (categoría finance, deduplicadas por enlace, HTML eliminado) |
+
+Cada observación guarda la **fecha que describe**, no la de descarga, y `thesis ingest` avisa de las series
+**caducadas** (más de 3 días; 21 la liquidez semanal; 120 los tipos oficiales). Una herramienta que falla no
+detiene al resto (código de salida 2). La vista `intel.latest` da el último valor de cada serie y su antigüedad.
+
+Para que corra cada hora (opcional, lo activas tú):
+
+```bash
+cp deploy/systemd/thesis-ingest.* ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now thesis-ingest.timer
 ```
 
 `thesis status` muestra el modo, los modelos, los límites y si PostgreSQL y Phoenix responden.
@@ -51,6 +86,8 @@ uv run pytest
 - RAM: Phoenix usa ~500 MB (límite 700 MB). Con los bots, el planificador y PostgreSQL queda margen; el modelo
   de embeddings de la fase 2 debe ser pequeño (CPU).
 - Coste: Opus como revisor es caro; la fase 7 medirá el coste real por decisión.
-- World Intel MCP no está en PyPI: se instalará desde GitHub, fijado a un commit y revisado antes (fase 1).
+- World Intel MCP: revisado (sin ejecución de comandos fuera de sus tests, solo APIs públicas, claves opcionales).
+  Los tipos de los bancos centrales vienen de una tabla interna desactualizada: se marcan como caducados.
+- El texto de las noticias es **dato no fiable**: en las fases 3–4 se pasará al modelo marcado como tal, nunca como instrucciones.
 - Las fases 3–5 necesitan `ANTHROPIC_API_KEY`.
 - Las trazas guardan prompts y respuestas: no salen del PC, pero conviene no meter datos personales en ellas.

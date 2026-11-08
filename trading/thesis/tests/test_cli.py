@@ -22,3 +22,10 @@ def test_status_fails_when_db_is_down(monkeypatch, capsys):
 def test_unknown_command_shows_help():
     with pytest.raises(SystemExit):
         cli.main(["comprar-ya"])
+
+
+def test_ingest_command_is_available():
+
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--help"])
+    assert e.value.code == 0

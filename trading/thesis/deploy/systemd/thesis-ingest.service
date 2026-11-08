@@ -1,0 +1,13 @@
+[Unit]
+Description=thesis: contexto macro y noticias de World Intel MCP -> PostgreSQL (esquema intel)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/FinancIA/trading/thesis
+ExecStart=%h/FinancIA/trading/thesis/.venv/bin/thesis ingest
+# Código 2 = alguna herramienta falló pero el resto se guardó: no es un fallo del servicio
+SuccessExitStatus=2
+TimeoutStartSec=15min
+MemoryMax=600M
+Nice=10

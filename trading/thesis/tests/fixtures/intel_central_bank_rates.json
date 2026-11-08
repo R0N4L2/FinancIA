@@ -1,0 +1,158 @@
+{
+ "rates": [
+  {
+   "bank": "Central Bank of Turkey",
+   "country": "TUR",
+   "currency": "TRY",
+   "label": "CBRT Policy Rate",
+   "rate": 45.0,
+   "as_of": "2025-01-23",
+   "notes": "1-week repo rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Central Bank of Brazil",
+   "country": "BRA",
+   "currency": "BRL",
+   "label": "BCB SELIC",
+   "rate": 13.25,
+   "as_of": "2025-01-29",
+   "notes": "SELIC target rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Banco de México",
+   "country": "MEX",
+   "currency": "MXN",
+   "label": "Banxico Target Rate",
+   "rate": 10.0,
+   "as_of": "2025-02-06",
+   "notes": "Overnight interbank rate target",
+   "source": "curated"
+  },
+  {
+   "bank": "South African Reserve Bank",
+   "country": "ZAF",
+   "currency": "ZAR",
+   "label": "SARB Repo Rate",
+   "rate": 7.75,
+   "as_of": "2024-11-21",
+   "notes": "Repurchase rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Reserve Bank of India",
+   "country": "IND",
+   "currency": "INR",
+   "label": "RBI Repo Rate",
+   "rate": 6.5,
+   "as_of": "2025-02-07",
+   "notes": "Policy repo rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Bank Indonesia",
+   "country": "IDN",
+   "currency": "IDR",
+   "label": "BI Rate",
+   "rate": 5.75,
+   "as_of": "2025-01-15",
+   "notes": "BI-Rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Federal Reserve",
+   "country": "USA",
+   "currency": "USD",
+   "label": "Federal Funds Rate",
+   "rate": 4.5,
+   "as_of": "2025-01-29",
+   "notes": "Fed funds target rate (upper bound)",
+   "source": "curated"
+  },
+  {
+   "bank": "Bank of England",
+   "country": "GBR",
+   "currency": "GBP",
+   "label": "BoE Bank Rate",
+   "rate": 4.5,
+   "as_of": "2025-02-06",
+   "notes": "Bank rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Reserve Bank of Australia",
+   "country": "AUS",
+   "currency": "AUD",
+   "label": "RBA Cash Rate",
+   "rate": 4.35,
+   "as_of": "2024-11-05",
+   "notes": "Cash rate target",
+   "source": "curated"
+  },
+  {
+   "bank": "Bank of Canada",
+   "country": "CAN",
+   "currency": "CAD",
+   "label": "BoC Overnight Rate",
+   "rate": 3.25,
+   "as_of": "2024-12-11",
+   "notes": "Target for the overnight rate",
+   "source": "curated"
+  },
+  {
+   "bank": "People's Bank of China",
+   "country": "CHN",
+   "currency": "CNY",
+   "label": "PBoC LPR 1Y",
+   "rate": 3.1,
+   "as_of": "2025-01-20",
+   "notes": "1-year Loan Prime Rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Bank of Korea",
+   "country": "KOR",
+   "currency": "KRW",
+   "label": "BoK Base Rate",
+   "rate": 3.0,
+   "as_of": "2025-01-16",
+   "notes": "Base rate",
+   "source": "curated"
+  },
+  {
+   "bank": "European Central Bank",
+   "country": "EUR",
+   "currency": "EUR",
+   "label": "ECB Deposit Facility Rate",
+   "rate": 2.75,
+   "as_of": "2025-01-30",
+   "notes": "Deposit facility rate",
+   "source": "curated"
+  },
+  {
+   "bank": "Bank of Japan",
+   "country": "JPN",
+   "currency": "JPY",
+   "label": "BoJ Policy Rate",
+   "rate": 0.5,
+   "as_of": "2025-01-24",
+   "notes": "Short-term policy rate target",
+   "source": "curated"
+  },
+  {
+   "bank": "Swiss National Bank",
+   "country": "CHE",
+   "currency": "CHF",
+   "label": "SNB Policy Rate",
+   "rate": 0.5,
+   "as_of": "2024-12-12",
+   "notes": "SNB policy rate",
+   "source": "curated"
+  }
+ ],
+ "count": 15,
+ "fred_available": false,
+ "source": "multi",
+ "timestamp": "2026-11-08T04:51:51.354997+00:00"
+}

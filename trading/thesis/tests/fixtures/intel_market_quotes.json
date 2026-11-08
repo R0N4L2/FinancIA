@@ -1,0 +1,48 @@
+{
+ "quotes": [
+  {
+   "symbol": "^GSPC",
+   "price": 7376.86,
+   "change_pct": 0.315,
+   "currency": "USD"
+  },
+  {
+   "symbol": "^DJI",
+   "price": 51285.73,
+   "change_pct": -0.461,
+   "currency": "USD"
+  },
+  {
+   "symbol": "^IXIC",
+   "price": 24579.424,
+   "change_pct": 1.088,
+   "currency": "USD"
+  },
+  {
+   "symbol": "^FTSE",
+   "price": 10673.94,
+   "change_pct": -1.008,
+   "currency": "GBP"
+  },
+  {
+   "symbol": "^N225",
+   "price": 57434.77,
+   "change_pct": -5.965,
+   "currency": "JPY"
+  },
+  {
+   "symbol": "^HSI",
+   "price": 24481.86,
+   "change_pct": -1.271,
+   "currency": "HKD"
+  },
+  {
+   "symbol": "^GDAXI",
+   "price": 25820.36,
+   "change_pct": -1.917,
+   "currency": "EUR"
+  }
+ ],
+ "source": "yahoo-finance",
+ "timestamp": "2026-11-08T04:51:57.498918+00:00"
+}
