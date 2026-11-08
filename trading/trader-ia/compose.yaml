@@ -50,10 +50,10 @@ services:
       PGUSER: ${PGUSER:-ronald}
       TRADER_DB_DSN: dbname=trader_ia
       TZ: UTC
-      # Servicio ai-filter (modelo local con mem_limit 2.5g): se añade al elegir el modelo (DECISIONES.md)
-      TRADER_AI_FILTER_URL: ${TRADER_AI_FILTER_URL:-http://ai-filter:8765}
+      # Filtro local por HTTP (opcional, peso 0): vacío = no se consulta. Ver DECISIONES.md
+      TRADER_AI_FILTER_URL: ${TRADER_AI_FILTER_URL:-}
     mem_limit: 1500m
-    profiles: [ai]                             # no arranca con un `up` normal hasta elegir el filtro
+    profiles: [ai]                             # docker compose --profile ai up -d bot-ai
 
   scheduler:
     <<: *trader

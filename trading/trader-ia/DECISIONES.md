@@ -117,3 +117,24 @@ corrida diaria de FinancIA siguen en systemd (PyTorch y Prophet harían la image
 
 Tras la caída del 28-10 (SOL −6,6%, XRP −6,7%), GARCH subió la volatilidad prevista (BNB 1,8% → 3,3% diario) y el
 VaR95 diario de la cartera HRP pasó de 2,93% a 4,12%: la capa de riesgo recorta los tamaños al 81%.
+
+## 2026-11-08 · Arranque del bot con IA: filtro de memoria de casos (A/B)
+
+Ningún LLM local cumple en este PC: los que generan texto son lentos o no mejoran las señales, y Qwen3-1.7B con
+jevify (límite de 30 s, 227/227 respuestas, 2,1 GB) **rechaza todas las señales**. La memoria de casos (pgvector)
+es la única fuente con evidencia: con el umbral elegido solo con señales de 2024–2025 (`trader.bench.calibrate`,
+voto ≥ 0,63), en 2026 deja pasar 15 de 72 señales con +0,83% por operación frente a +0,29% de la base.
+
+**Configuración del bot con IA** (`AIFilterTrend`): `case_memory` obligatorio, umbral 0,63, peso 1. El resto de
+fuentes (comité de Claude, AirLLM, sentimiento de FinancIA, filtro local) pasan a **peso 0** —antes Claude 2 y
+AirLLM 1, fijados a ojo— y quedan registradas para medirlas en vivo. Predictor de FinancIA: peso por acierto.
+
+| Backtest 2026 (reservado) | Operaciones | Resultado | Profit factor |
+|---|---|---|---|
+| Bot sin IA | 76 | +2,08% | 1,31 |
+| Bot con memoria de casos | 16 | +1,03% | 2,09 |
+
+**Arranque:** 2026-11-08 03:27 UTC, Docker (`bot-ai`, esquema `bot_ai`). Con ~1,6 operaciones al mes, 4 semanas
+no bastan para concluir: el informe semanal (`trader.report`, domingos 23:30 UTC) evalúa además **cada decisión
+en sombra** (rendimiento a 24h de lo que dejó pasar frente a lo que bloqueó). Las decisiones del backtest ya no se
+registran en `model.ai_decisions` (solo en vivo).

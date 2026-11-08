@@ -25,7 +25,7 @@ flowchart TB
         SLOW["Capa lenta · cada 8h<br/>Claude + AirLLM + sentimiento"]
         MED["Capa media<br/>GARCH · VaR MC · HRP · LightGBM"]
         MEM["Memoria de casos<br/>pgvector · 50 vecinos"]
-        FAST["Capa rápida<br/>filtro local ≤2,5 GB · ≤30 s"]
+        FAST["Capa rápida<br/>filtro obligatorio: memoria de casos<br/>(umbral calibrado)"]
         CONS{"Consenso<br/>ponderado + veto"}
         RISK["Capa de riesgo<br/>reglas fijas, sin IA"]
         FT["Freqtrade dry-run<br/>bot sin IA vs bot con IA"]
@@ -68,23 +68,20 @@ Freqtrade 2026.9); PostgreSQL, los modelos, el comité y la corrida diaria de Fi
 |---|---|---|---|
 | Lenta | cada 8h | Comité: agentes de Claude (técnico, noticias, debate, trader), LLM local grande con AirLLM y sentimiento de FinancIA. Cada uno deja un voto por activo en `model.committee_views` (válido 9h) | Sus votos son opcionales: se decide sin ellos |
 | Media | cada vela de 1h / cada día | GARCH(1,1)-t, VaR Monte Carlo, pesos HRP; predictor LightGBM (FreqAI), predictor de FinancIA a 7 días y memoria de casos parecidos (pgvector) | Sin VaR o pesos frescos (<48h) no se opera |
-| Rápida | cada señal de compra | Filtro local de IA (servicio aparte, `MemoryMax=2500M`) | Voto obligatorio: sin respuesta válida en 30 s, no se compra |
+| Rápida | cada señal de compra | Filtro obligatorio: memoria de casos (pgvector) con umbral calibrado en 2024–2025. El filtro local de IA por HTTP queda opcional con peso 0 (ningún LLM local cumplió en este PC) | Sin voto de la memoria o por debajo del umbral, no se compra |
 
 ## Recorrido de una compra (bot con IA)
 
 ```mermaid
 sequenceDiagram
     participant S as Estrategia (vela 1h)
-    participant F as Filtro local
     participant DB as PostgreSQL
     participant C as Consenso
     participant R as Capa de riesgo
     S->>S: señal base (cruce EMA20/50 sobre EMA200, RSI, ADX)
-    S->>F: indicadores + contexto BTC (timeout 30 s)
-    F-->>S: voto [-1, 1] o nada
     S->>DB: votos del comité (<9h), predicción de FinancIA (<36h) y 50 casos parecidos (pgvector)
     S->>C: votos + pesos (el predictor, según su acierto)
-    C-->>S: veto / falta voto obligatorio / media ponderada
+    C-->>S: veto / falta voto obligatorio / bajo el umbral / media ponderada
     S->>R: exposición ≤30%, pérdida del día <2%, VaR, liquidez
     R-->>S: compra o no (cualquier error = no)
     S->>DB: model.ai_decisions con todos los votos
@@ -108,7 +105,7 @@ datos suficientes para medirlo. Ver [`DECISIONES.md`](../trading/trader-ia/DECIS
 
 | Qué se recupera | Cómo | Para quién |
 |---|---|---|
-| Situaciones pasadas parecidas y su resultado | pgvector: k vecinos más cercanos sobre 10 variables estandarizadas, solo casos con resultado conocido antes de la señal | Consenso del bot con IA (`case_memory`, peso 0 hasta medirlo) |
+| Situaciones pasadas parecidas y su resultado | pgvector: k vecinos más cercanos sobre 10 variables estandarizadas, solo casos con resultado conocido antes de la señal | Filtro obligatorio del bot con IA (`case_memory`, umbral calibrado en 2024–2025) |
 | Noticias de las últimas 48h | Búsqueda web en vivo de Claude, con fuentes | Analista de noticias del comité |
 | Noticias, Reddit, CoinGecko, Fear & Greed | Descarga y deduplicación, el texto entra en el prompt | Sentimiento de FinancIA |
 | Estado del trading e histórico de 10 años | Herramientas SQL del agente (`get_trading_status`, `get_price_history_db`) | Agente de FinancIA |

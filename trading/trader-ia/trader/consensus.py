@@ -4,6 +4,7 @@ Cada fuente (filtro local, comité de Claude, predictor...) emite un voto en [-1
 - Un voto de -1 es un veto: la compra se aborta pase lo que pase.
 - Si falta una fuente obligatoria (falló o superó su tiempo), no se opera.
 - Votos fuera de rango, no finitos o de fuentes desconocidas se descartan.
+- `gates`: umbral mínimo por fuente (un filtro calibrado): si su voto queda por debajo, no se opera.
 - Se compra si la media ponderada de los votos válidos supera `min_net`.
 La capa de riesgo (`risk_gate`) se aplica después y tiene la última palabra.
 """
@@ -26,7 +27,8 @@ class Decision:
     dropped: tuple[str, ...] = field(default_factory=tuple)
 
 
-def aggregate(votes: list[Vote], weights: dict[str, float], required: set[str], min_net: float = 0.0) -> Decision:
+def aggregate(votes: list[Vote], weights: dict[str, float], required: set[str], min_net: float = 0.0,
+              gates: dict[str, float] | None = None) -> Decision:
     valid, dropped = [], []
     for v in votes:
         ok = (weights.get(v.source, -1) >= 0 and isinstance(v.score, (int, float))
@@ -40,6 +42,12 @@ def aggregate(votes: list[Vote], weights: dict[str, float], required: set[str], 
     missing = required - {v.source for v in valid}
     if missing:
         return Decision(False, 0.0, "falta voto obligatorio: " + ", ".join(sorted(missing)), tuple(dropped))
+
+    for v in valid:
+        threshold = (gates or {}).get(v.source)
+        if threshold is not None and v.score < threshold:
+            return Decision(False, v.score, f"{v.source} {v.score:+.2f} bajo su umbral {threshold:+.2f}",
+                            tuple(dropped))
 
     total = sum(weights[v.source] for v in valid)
     if total <= 0:

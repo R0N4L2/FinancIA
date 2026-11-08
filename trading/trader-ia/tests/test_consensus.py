@@ -108,3 +108,23 @@ def test_predictor_vote_never_vetoes():
 def test_predictor_vote_invalid_is_none(bad):
     from trader.consensus import predictor_vote
     assert predictor_vote(bad) is None
+
+
+# ── umbral mínimo por fuente (filtro calibrado) ──
+
+def test_gate_blocks_when_required_vote_is_below_its_threshold():
+    w = {"case_memory": 1.0, "committee:airllm": 0.0}
+    d = aggregate([Vote("case_memory", 0.5)], w, required={"case_memory"}, gates={"case_memory": 0.63})
+    assert not d.allow and "umbral" in d.reason
+
+
+def test_gate_passes_at_or_above_threshold():
+    w = {"case_memory": 1.0}
+    assert aggregate([Vote("case_memory", 0.63)], w, required={"case_memory"}, gates={"case_memory": 0.63}).allow
+
+
+def test_zero_weight_votes_do_not_change_a_gated_decision():
+    w = {"case_memory": 1.0, "committee:airllm": 0.0, "committee:claude": 0.0}
+    votes = [Vote("case_memory", 0.8), Vote("committee:airllm", -0.9), Vote("committee:claude", -0.5)]
+    d = aggregate(votes, w, required={"case_memory"}, gates={"case_memory": 0.63})
+    assert d.allow and d.net == pytest.approx(0.8)

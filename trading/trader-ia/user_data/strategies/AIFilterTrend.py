@@ -1,11 +1,13 @@
 """Estrategia base + consenso de IA antes de cada compra (bot_ai del A/B).
 
 Mismas señales que BaselineTrend. Antes de comprar:
-1. Filtro local (servicio aparte, límite 2,5 GB): voto obligatorio. Si falla o tarda >30 s, no se compra.
-2. Comité de la capa lenta (Claude y/o LLM local con AirLLM), si opinó en las últimas 9h (se reúne cada 8h): voto opcional.
-3. FinancIA: su predictor a 7 días (peso ganado por su acierto medido) y su sentimiento (peso 0 hasta medirlo).
-   Memoria de casos parecidos (pgvector): rendimiento a 24h de las 50 situaciones más parecidas (peso 0).
-4. Consenso ponderado con veto (trader/consensus.py).
+1. Filtro obligatorio: memoria de casos parecidos (pgvector), el rendimiento a 24h de las 50 situaciones más
+   parecidas con resultado ya conocido. Su voto debe llegar al umbral calibrado con 2024-2025 (DECISIONES.md).
+   Si falta (sin base de datos, sin casos suficientes), no se compra.
+2. Votos registrados con peso 0 hasta medir su acierto: comité (Claude, AirLLM) si opinó en las últimas 9h,
+   sentimiento de FinancIA y filtro local por HTTP (solo si TRADER_AI_FILTER_URL está definido).
+3. Predictor de FinancIA a 7 días: peso ganado por su acierto medido (0 hasta 30 predicciones evaluadas).
+4. Consenso ponderado con veto y umbral por fuente (trader/consensus.py).
 5. La capa de riesgo determinista de BaselineTrend tiene la última palabra.
 Cada decisión se guarda en model.ai_decisions con todos los votos, para medir después cada fuente.
 """
@@ -22,12 +24,14 @@ from trader.memory.cases import case_vote
 
 logger = logging.getLogger(__name__)
 
-FILTER_URL = os.getenv("TRADER_AI_FILTER_URL", "http://127.0.0.1:8765")
+FILTER_URL = os.getenv("TRADER_AI_FILTER_URL", "")   # vacío: no se consulta el filtro local
 FILTER_TIMEOUT_S = 30.0  # velas de 1h: 30 s de espera no cambian la entrada
-WEIGHTS = {"local_filter": 1.0, "committee:claude": 2.0, "committee:airllm": 1.0,
-           "committee:financia_sentiment": 0.0,  # sin peso hasta medir su acierto (DECISIONES.md)
-           "case_memory": 0.0}                   # benchmark: no mejora la media por operación
-REQUIRED = {"local_filter"}
+# Peso ganado por acierto (DECISIONES.md): solo la memoria de casos tiene evidencia (calibrada en 2024-2025,
+# mejora en 2026); el resto vota con peso 0 y queda registrado para medirlo en vivo.
+WEIGHTS = {"case_memory": 1.0, "local_filter": 0.0, "committee:claude": 0.0, "committee:airllm": 0.0,
+           "committee:financia_sentiment": 0.0}
+REQUIRED = {"case_memory"}
+GATES = {"case_memory": 0.63}   # umbral elegido solo con señales 2024-2025 (trader.bench.calibrate)
 COMMITTEE_MAX_AGE = timedelta(hours=9)  # el comité se reúne cada 8h
 PREDICTION_MAX_AGE = timedelta(hours=36)  # FinancIA predice una vez al día
 
@@ -76,7 +80,7 @@ class AIFilterTrend(BaselineTrend):
 
     def _log(self, conn, pair: str, allowed: bool, decision, filter_vote: Vote | None,
              votes: list[Vote]) -> None:
-        if conn is None:
+        if conn is None or not self._live():  # en backtest no se registra: model.ai_decisions es del bot en vivo
             return
         try:
             conn.execute("INSERT INTO model.ai_decisions (bot, symbol, model_name, allowed, confidence, reason) "
@@ -100,14 +104,14 @@ class AIFilterTrend(BaselineTrend):
     def _ai_ok(self, pair: str, order_type: str, amount: float, rate: float, time_in_force: str,
                current_time: datetime, entry_tag: str | None, side: str, **kwargs) -> bool:
         signal = self._signal(pair)
-        filter_vote = ask_filter(FILTER_URL, signal, FILTER_TIMEOUT_S) if signal else None
+        filter_vote = ask_filter(FILTER_URL, signal, FILTER_TIMEOUT_S) if (signal and FILTER_URL) else None
         conn = connect()
         try:
             predictor, predictor_weight = self._financia_predictor(conn, pair, current_time)
             memory = case_vote(conn, signal, current_time) if (conn is not None and signal) else None
             votes = (([filter_vote] if filter_vote else []) + self._committee_votes(conn, pair, current_time)
                      + predictor + ([memory] if memory else []))
-            decision = aggregate(votes, {**WEIGHTS, "financia_predictor": predictor_weight}, REQUIRED)
+            decision = aggregate(votes, {**WEIGHTS, "financia_predictor": predictor_weight}, REQUIRED, gates=GATES)
             allowed = decision.allow and super().confirm_trade_entry(
                 pair, order_type, amount, rate, time_in_force, current_time, entry_tag, side, **kwargs)
             logger.info("IA %s: %s (%s)", pair, "COMPRA" if allowed else "NO", decision.reason)

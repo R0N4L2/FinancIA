@@ -2,6 +2,7 @@
 
 - Cada hora (:03 UTC): velas nuevas -> PostgreSQL, histórico de FinancIA y memoria de casos.
 - Cada día (00:20 UTC): GARCH, VaR Monte Carlo y pesos de cartera.
+- Cada domingo (23:30 UTC): informe semanal del A/B (user_data/reports/).
 Si un paso falla, se saltan los siguientes de esa tarea (dependen de él) pero el planificador sigue.
 Al arrancar corre todas las tareas una vez (como `Persistent=true` de systemd): si el PC estuvo apagado,
 los datos y el riesgo se ponen al día enseguida en vez de esperar al próximo horario.
@@ -28,6 +29,9 @@ JOBS_DEF = [
     ]),
     ("riesgo", 20, 0, [["python", "-m", "trader.jobs", "risk"]]),
 ]
+WEEKLY_DEF = [
+    ("informe", 30, 23, 6, [["python", "-m", "trader.report"]]),   # domingos 23:30 UTC
+]
 
 
 @dataclass(frozen=True)
@@ -36,18 +40,22 @@ class Job:
     minute: int
     hour: int | None = None          # None = cada hora
     steps: list[list[str]] = field(default_factory=list)
+    weekday: int | None = None       # None = cada día (si hay hora); 6 = domingo
 
 
-JOBS = [Job(n, m, h, s) for n, m, h, s in JOBS_DEF]
+JOBS = [Job(n, m, h, s) for n, m, h, s in JOBS_DEF] + [Job(n, m, h, s, wd) for n, m, h, wd, s in WEEKLY_DEF]
 
 
-def next_run(now: datetime, minute: int, hour: int | None = None) -> datetime:
-    """Próxima ejecución estrictamente posterior a `now` (UTC)."""
+def next_run(now: datetime, minute: int, hour: int | None = None, weekday: int | None = None) -> datetime:
+    """Próxima ejecución estrictamente posterior a `now` (UTC). weekday: 0 = lunes ... 6 = domingo."""
     t = now.replace(minute=minute, second=0, microsecond=0)
     if hour is None:
         return t if t > now else t + timedelta(hours=1)
     t = t.replace(hour=hour)
-    return t if t > now else t + timedelta(days=1)
+    if weekday is None:
+        return t if t > now else t + timedelta(days=1)
+    t += timedelta(days=(weekday - t.weekday()) % 7)
+    return t if t > now else t + timedelta(days=7)
 
 
 def _run(cmd: list[str]) -> int:
@@ -65,15 +73,16 @@ def run_job(job: Job, runner: Callable[[list[str]], int] = _run) -> bool:
 
 
 def catch_up(jobs: list[Job], runner: Callable[[list[str]], int] = _run) -> None:
-    """Pone al día todas las tareas al arrancar (son idempotentes: repetirlas no duplica nada)."""
+    """Pone al día las tareas de datos y riesgo al arrancar (idempotentes). El informe semanal no: sale en su día."""
     for j in jobs:
-        run_job(j, runner)
+        if j.weekday is None:
+            run_job(j, runner)
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     catch_up(JOBS)
-    pending = {j.name: next_run(datetime.now(timezone.utc), j.minute, j.hour) for j in JOBS}
+    pending = {j.name: next_run(datetime.now(timezone.utc), j.minute, j.hour, j.weekday) for j in JOBS}
     for j in JOBS:
         log.info("%s: próxima ejecución %s", j.name, pending[j.name].isoformat())
     while True:
@@ -81,7 +90,7 @@ def main() -> None:
         for j in JOBS:
             if now >= pending[j.name]:
                 run_job(j)
-                pending[j.name] = next_run(datetime.now(timezone.utc), j.minute, j.hour)
+                pending[j.name] = next_run(datetime.now(timezone.utc), j.minute, j.hour, j.weekday)
         time.sleep(20)
 
 

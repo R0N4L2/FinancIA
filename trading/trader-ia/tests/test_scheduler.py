@@ -38,3 +38,12 @@ def test_catch_up_runs_every_job_once_at_startup():
     jobs = [Job("a", minute=3, steps=[["x"]]), Job("b", minute=20, hour=0, steps=[["y"]])]
     catch_up(jobs, runner=lambda cmd: ran.append(cmd) or 0)
     assert ran == [["x"], ["y"]]
+
+
+@pytest.mark.parametrize("now, expected", [
+    (utc(2026, 11, 8, 3, 0), utc(2026, 11, 8, 23, 30)),     # domingo, antes de la hora
+    (utc(2026, 11, 8, 23, 30), utc(2026, 11, 15, 23, 30)),  # domingo, justo a la hora: el siguiente
+    (utc(2026, 11, 10, 12, 0), utc(2026, 11, 15, 23, 30)),  # martes
+])
+def test_next_run_weekly(now, expected):
+    assert next_run(now, minute=30, hour=23, weekday=6) == expected   # 6 = domingo

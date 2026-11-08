@@ -31,6 +31,8 @@ Además del análisis, el repo incluye un sistema de trading **solo en simulaci�
 | [Seguridad](docs/SEGURIDAD.md) | Solo simulación, la IA no ejecuta, reglas que fallan cerrado, secretos |
 | [Decisiones](trading/trader-ia/DECISIONES.md) | Qué se decidió, con qué datos y cuándo (benchmarks, backtests) |
 
+El modelo de Claude se elige en `.env` con `ANTHROPIC_MODEL` (por defecto `claude-sonnet-5-5`).
+
 ## Características
 
 - **Precios en tiempo real** desde Binance, Coinbase, Kraken y +100 exchanges via CCXT

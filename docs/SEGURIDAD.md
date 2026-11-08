@@ -19,7 +19,8 @@ Ante cualquier duda, no se compra:
 
 | Situación | Resultado |
 |---|---|
-| Filtro local caído, más lento de 30 s o con respuesta inválida | No hay voto obligatorio → no se compra |
+| Sin voto de la memoria de casos (sin base de datos o pocos casos) o por debajo de su umbral | No se compra |
+| Filtro local por HTTP (opcional) caído, más lento de 30 s o inválido | Se ignora: pesa 0 |
 | Excepción en `confirm_trade_entry` o `custom_stake_amount` | No se compra / tamaño 0 (Freqtrade compraría por defecto) |
 | VaR o pesos ausentes, NaN o con más de 48h | Tamaño 0 |
 | Libro de órdenes no disponible o deslizamiento no medible | No se compra |

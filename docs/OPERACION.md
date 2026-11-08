@@ -8,9 +8,10 @@ corrida diaria de FinancIA siguen en **systemd** (tienen dependencias pesadas: P
 | Servicio | Dónde | Cuándo | Qué hace |
 |---|---|---|---|
 | `bot-baseline` | Docker | siempre | Bot **sin IA** en dry-run (esquema `bot_baseline`), `mem_limit 1500m` |
-| `bot-ai` | Docker (perfil `ai`) | siempre | Bot **con IA** (esquema `bot_ai`); se arranca al elegir el filtro |
+| `bot-ai` | Docker (perfil `ai`) | siempre | Bot **con IA** (esquema `bot_ai`): filtro de memoria de casos, desde el 2026-11-08 |
 | `scheduler` | Docker | cada hora :03 UTC | Velas de Binance + histórico de FinancIA → `market.ohlcv`, memoria de casos (`memory.cases`) |
 | | | cada día 00:20 UTC | GARCH, VaR Monte Carlo y pesos de cartera |
+| | | domingos 23:30 UTC | Informe semanal del A/B → `user_data/reports/semana_<fecha>.md` |
 | `trader-committee.timer` | systemd | 00:30, 08:30, 16:30 UTC | Comité: Claude, sentimiento de FinancIA, AirLLM |
 | `financia-daily.timer` | systemd | cada día 00:05 UTC | Backfill, KPIs, predicciones a 7 días y su evaluación |
 
@@ -32,7 +33,9 @@ Los contenedores usan PostgreSQL del host por el socket local (`/var/run/postgre
 
 - **Desde el agente de FinancIA**: pregúntale por el trading; usa `get_trading_status` (solo lectura).
 - **Desde SQL**: consultas listas en [Base de datos](BASE_DE_DATOS.md#consultas-útiles).
-- **Dashboard local**: `streamlit run dashboard.py` (FinancIA).
+- **Informe semanal**: `user_data/reports/semana_<fecha>.md` (o a mano: `uv run python -m trader.report`). Incluye la
+  evaluación en sombra de cada decisión del bot con IA.
+- **Dashboard local** (FinancIA): `cd ~/FinancIA && .venv/bin/streamlit run dashboard.py` → http://localhost:8501
 
 ## Comparación A/B (sin IA vs con IA)
 
