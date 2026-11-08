@@ -14,6 +14,8 @@ Además del análisis, el repo incluye un sistema de trading **solo en simulaci�
   de riesgo determinista, y memoria de casos parecidos con pgvector (RAG sobre la propia historia). Dos bots
   en A/B: sin IA y con IA. Decisiones y benchmarks en `DECISIONES.md`.
 - **`trading/agents`** — agentes LangGraph (acciones y cripto) que actúan como comité de la capa lenta.
+- **`trading/thesis`** — agente de tesis por fases: RAG, analista y revisor independiente (dos modelos de
+  Claude), confirmación humana y cartera paper propia; trazas en Phoenix local. Fase 0 lista.
 - **Una sola base de datos** — todo vive en el PostgreSQL local (`trader_ia`): FinancIA en el esquema
   `financia`, el trading en `market`, `model`, `risk`, `portfolio` y los esquemas de cada bot.
 - **Integración** — el histórico de 10 años de FinancIA alimenta el riesgo de trader-ia; el predictor y el

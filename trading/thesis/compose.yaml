@@ -1,0 +1,26 @@
+# Observabilidad del agente de tesis: Arize Phoenix (OpenTelemetry nativo, trazas de LLM), todo en local.
+#   docker compose up -d phoenix      ->  interfaz y receptor OTLP/HTTP en http://127.0.0.1:6006
+services:
+  phoenix:
+    image: arizephoenix/phoenix:version-21.0.0-nonroot
+    container_name: thesis-phoenix
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6006:6006"        # solo en este PC: las trazas incluyen prompts y respuestas
+    environment:
+      PHOENIX_WORKING_DIR: /home/nonroot/phoenix   # carpeta del usuario sin privilegios (uid 65532)
+      # Solo se publica en 127.0.0.1 (ver ports): sin login, como Phoenix hace por defecto en loopback
+      PHOENIX_ENABLE_AUTH: "false"
+      # Nada sale del PC ni se ejecuta código: sin telemetría, sin asistente, sin sandboxes ni bash
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+      PHOENIX_AGENTS_DISABLE_BASH: "true"
+      PHOENIX_AGENTS_DISABLE_WEB_ACCESS: "true"
+      PHOENIX_AGENTS_DISABLE_GITHUB: "true"
+      PHOENIX_ALLOWED_SANDBOX_PROVIDERS: "NONE"
+    volumes:
+      - phoenix-data:/home/nonroot     # el volumen hereda los permisos de esa carpeta de la imagen
+    mem_limit: 700m
+
+volumes:
+  phoenix-data:

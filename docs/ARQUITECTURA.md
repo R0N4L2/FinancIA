@@ -58,6 +58,7 @@ flowchart TB
 | [`trading/agents`](../trading/agents) | Agentes LangGraph de acciones y cripto. En trader-ia hacen de comité de la capa lenta | `uv` |
 | [`trading/trader-ia`](../trading/trader-ia) | Freqtrade + modelos de riesgo y cartera + filtro, consenso y capa de riesgo | `uv` |
 | [`trading/trader-ia/slow_llm`](../trading/trader-ia/slow_llm) | LLM grande en CPU con AirLLM (entorno aparte por PyTorch) | `uv` |
+| [`trading/thesis`](../trading/thesis) | Agente de tesis: RAG → analista → guard → revisor independiente → confirmación humana → paper. Trazas en Phoenix | `uv` |
 
 **Despliegue:** los bots y el planificador de datos/riesgo corren en Docker (`trading/trader-ia/compose.yaml`, imagen oficial de
 Freqtrade 2026.9); PostgreSQL, los modelos, el comité y la corrida diaria de FinancIA quedan en el host (systemd).
