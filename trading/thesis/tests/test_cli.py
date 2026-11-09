@@ -82,3 +82,74 @@ def test_research_with_db_down_explains_instead_of_crashing(monkeypatch, capsys)
 
 def test_terminal_output_strips_control_characters():
     assert cli._printable("ok\x1b[2J\x07 fin\nlínea") == "ok[2J fin\nlínea"
+
+
+def _proposal():
+    from thesis.decision.limits import Proposal
+    return Proposal("BTC/USDT", 100.0, 96.0, 110.0, 0.05, 48, 0.6, "rebote [C1]", "cierre < 95", ["C1"])
+
+
+def test_propose_prints_the_draft_and_says_nothing_was_executed(monkeypatch, capsys):
+    from thesis.decision.analyst import Decision
+    from thesis.retrieval.agent import ResearchResult
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    seen = {}
+
+    def fake(symbol, question, research_id, s, save):
+        seen.update(symbol=symbol, research_id=research_id, save=save)
+        return (ResearchResult("q", "a", "sufficient"), Decision("draft", _proposal(), notes=["tamaño recortado"]),
+                12, 5)
+    monkeypatch.setattr(cli, "_run_propose", fake)
+    assert cli.main(["propose", "BTC/USDT", "--research", "5"]) == 0
+    out = capsys.readouterr().out
+    assert seen == {"symbol": "BTC/USDT", "research_id": 5, "save": True}
+    assert "#12" in out and "96" in out and "tamaño recortado" in out and "no se ha ejecutado" in out.lower()
+
+
+def test_propose_no_trade_exits_3(monkeypatch, capsys):
+    from thesis.decision.analyst import Decision
+    from thesis.retrieval.agent import ResearchResult
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setattr(cli, "_run_propose", lambda *a: (ResearchResult("q", "a", "sufficient"),
+                                                        Decision("no_trade", reasons=["sin ventaja"]), None, 5))
+    assert cli.main(["propose", "BTC/USDT"]) == 3
+    assert "sin ventaja" in capsys.readouterr().out
+
+
+def test_propose_rejects_malformed_symbols():
+    assert cli.main(["propose", "btc; drop"]) == 1
+
+
+def test_list_shows_theses(monkeypatch, capsys):
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr(cli, "_list_rows", lambda s: [{"id": 3, "created_at": "2026-11-09 12:00", "symbol": "BTC/USDT",
+                                                       "entry": 100.0, "stop": 96.0, "take_profit": 110.0,
+                                                       "size_pct": 0.05, "risk_pct": 0.002, "confidence": 0.6,
+                                                       "status": "draft", "expires_at": "2026-11-09 14:00"}])
+    assert cli.main(["list"]) == 0
+    assert "#3" in capsys.readouterr().out
+
+
+def test_reused_research_must_be_recent_and_about_the_same_pair():
+    from datetime import datetime, timedelta, timezone
+
+    from thesis.retrieval.agent import ResearchResult
+    now = datetime(2026, 11, 9, 12, tzinfo=timezone.utc)
+    fresh = ResearchResult("¿Compra en BTC/USDT?", "a", "sufficient", created_at=now - timedelta(minutes=30))
+    assert cli._reuse_problem(fresh, "BTC/USDT", max_age_hours=2, now=now) is None
+    old = ResearchResult("¿Compra en BTC/USDT?", "a", "sufficient", created_at=now - timedelta(days=14))
+    assert "antigua" in cli._reuse_problem(old, "BTC/USDT", max_age_hours=2, now=now)
+    other = ResearchResult("¿Y ETH?", "a", "sufficient", created_at=now)
+    assert "BTC" in cli._reuse_problem(other, "BTC/USDT", max_age_hours=2, now=now)
+
+
+def test_list_with_db_down_explains_instead_of_crashing(monkeypatch, capsys):
+    import psycopg
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+
+    def down(s):
+        raise psycopg.OperationalError("x")
+    monkeypatch.setattr(cli, "_list_rows", down)
+    assert cli.main(["list"]) == 1 and "PostgreSQL" in capsys.readouterr().out

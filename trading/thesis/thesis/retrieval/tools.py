@@ -94,7 +94,7 @@ class Toolbox:
     def __init__(self, conn, index, now: datetime | None = None, intel_schema: str = "intel",
                  market_schema: str = "market"):
         for s in (intel_schema, market_schema):
-            if not _IDENT.match(s):
+            if not _IDENT.fullmatch(s):
                 raise ValueError(f"esquema no válido: {s}")
         self.conn, self.index = conn, index
         self.now = now or datetime.now(timezone.utc)

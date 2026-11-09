@@ -42,7 +42,7 @@ def embed_texts(texts: list[str]) -> np.ndarray:
 class KnowledgeIndex:
     def __init__(self, dsn: str, schema: str | None = None, state_dir: Path | None = None):
         self.schema = schema or os.getenv("KNOWLEDGE_SEARCH_SCHEMA", "knowledge_search")
-        if not _IDENT.match(self.schema):
+        if not _IDENT.fullmatch(self.schema):
             raise ValueError(f"esquema no válido: {self.schema}")
         self.dsn = dsn
         self.path = (state_dir or STATE_DIR) / f"index-{self.schema}"
@@ -72,7 +72,7 @@ class KnowledgeIndex:
         return {r["id"]: r["content_hash"] for r in rows}
 
     def sync(self, conn, source_schema: str = "knowledge") -> dict:
-        if not _IDENT.match(source_schema):
+        if not _IDENT.fullmatch(source_schema):
             raise ValueError(f"esquema no válido: {source_schema}")
         with conn.cursor() as cur:
             cur.execute(f"CREATE SCHEMA IF NOT EXISTS {self.schema}")

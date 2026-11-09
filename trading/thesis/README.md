@@ -15,7 +15,7 @@ riesgo de `trading/trader-ia`. Arquitectura general: [docs/ARQUITECTURA.md](../.
 | 1 · Ingesta | World Intel MCP → esquema `intel` (observaciones fechadas + noticias); OHLCV sigue en `market.ohlcv`. `thesis ingest` | ✅ |
 | 2 · Conocimiento | Noticias → CocoIndex (embeddings incrementales, `knowledge.news` + HNSW) → txtai (búsqueda híbrida en `knowledge_search`). `thesis index`, `thesis search` | ✅ |
 | 3 · RAG agéntico | Claude elige herramienta (noticias, macro, velas); el código califica la evidencia y pide reformular si es débil; respuesta citada en `thesis.research`. `thesis research` | ✅ |
-| 4 · Decisión | Analista (`claude-sonnet-5-5`) → tesis, sin ejecutar | pendiente |
+| 4 · Decisión | Señales técnicas en código + investigación → analista (`claude-sonnet-5-5`, JSON por esquema) → límites en código → tesis en borrador. `thesis propose`, `thesis list`. Sin ejecutar | ✅ |
 | 5 · Control | Guard determinista → revisor (`claude-opus-5-5`) → `thesis approve/reject` | pendiente |
 | 6 · Paper | Cartera `thesis.paper_positions`, métricas | pendiente |
 | 7 · Observabilidad | Instrumentación de cada llamada LLM/herramienta, coste por decisión | base lista (Phoenix) |
@@ -116,6 +116,35 @@ pregunta ─► Claude (analista) ─► herramientas de solo lectura ─► evi
 - **Trazas:** cada investigación es una traza en Phoenix (cadena → llamadas LLM con tokens → herramientas).
 - Código de salida: 0 suficiente, 3 insuficiente, 1 error de clave o conexión.
 
+### Fase 4: tesis de trade (sin ejecutar)
+
+```bash
+uv run thesis propose BTC/USDT                    # investiga (fase 3) y redacta una tesis: 2 llamadas a Claude o más
+uv run thesis propose ETH/USDT --research 7       # reutiliza la investigación thesis.research #7 (1 llamada)
+uv run thesis list                                # últimas tesis y su estado
+```
+
+```
+market.ohlcv ─► signals.py (RSI/ATR de Wilder, SMA20/50/200, máx./mín. de 20, tendencia 1d; solo velas cerradas)
+                      │
+research (suficiente) ─┴─► analista: JSON {propose | no_trade, entrada, stop, objetivo, tamaño, horizonte,
+                           confianza, por qué, qué la invalida, evidencia}
+                                     │
+                       limits.py (código) ─► thesis.theses (status = draft, caduca a las THESIS_TTL_HOURS)
+```
+
+- **Sin investigación suficiente no hay analista:** ni se le llama.
+- **`no_trade` es una respuesta válida** y el prompt la favorece ante evidencia ambigua.
+- **El código manda después del modelo** (`decision/limits.py`, como `enforce_limits`): solo compra spot; stop por
+  debajo de la entrada y objetivo por encima; entrada a ≤ 1 % del precio actual; stop entre 0,5 ATR de 1h y 15 %;
+  precios no caducados; la evidencia citada debe venir de la investigación y no estar caducada. El tamaño se recorta
+  a `min(posición máx., riesgo máx. / distancia al stop)`: con un stop al 4 % y un 1 % de riesgo, como mucho un 10 %
+  (techo de posición); con un stop al 12 %, un 8,33 %.
+- **La base de datos lo repite:** `risk_pct ≤ 1 %`, `size_pct ≤ 10 %`, stop < entrada (CHECK en `db/thesis.sql`).
+- Cada tesis guarda su investigación (`research_id`), la evidencia en la que se apoya, las señales con las que se
+  decidió, el modelo que respondió y su `trace_id`.
+- Código de salida de `propose`: 0 tesis en borrador, 3 sin tesis (no_trade, rechazada o investigación débil), 1 error.
+
 `thesis status` muestra el modo, los modelos, los límites y si PostgreSQL y Phoenix responden.
 
 ## Reglas que no se rompen
@@ -146,4 +175,9 @@ pregunta ─► Claude (analista) ─► herramientas de solo lectura ─► evi
 - Las fuentes mandan: sin noticias cripto ni de bancos centrales la búsqueda no encontraba nada útil para tesis
   cripto; por eso se añadieron los RSS propios. La calidad del RAG depende de ampliar fuentes, no del modelo.
 - Las fases 3–5 necesitan `ANTHROPIC_API_KEY`.
+- La confianza la da el modelo y no está calibrada todavía: hará falta comparar confianzas con resultados en paper
+  (fase 6) antes de fiarse de ella.
+- Fase 4 no aplica política (confianza mínima, beneficio/riesgo, exposición total, tesis duplicadas): es el guard
+  de la fase 5. Hasta entonces un borrador no puede pasar de `draft`.
+- Las señales solo usan velas; la memoria de casos y las predicciones de FinancIA de trader-ia aún no entran.
 - Las trazas guardan prompts y respuestas: no salen del PC, pero conviene no meter datos personales en ellas.

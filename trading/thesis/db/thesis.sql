@@ -86,3 +86,18 @@ CREATE TABLE IF NOT EXISTS thesis.research (
     trace_id           text
 );
 CREATE INDEX IF NOT EXISTS research_created_idx ON thesis.research (created_at DESC);
+
+-- Fase 4: cada tesis enlaza su investigación y guarda las señales con las que se decidió
+ALTER TABLE thesis.theses ADD COLUMN IF NOT EXISTS research_id bigint REFERENCES thesis.research(id);
+ALTER TABLE thesis.theses ADD COLUMN IF NOT EXISTS signals jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE thesis.theses ADD COLUMN IF NOT EXISTS invalidation text;
+-- pérdida si salta el stop, fracción del capital paper; el techo del 1 % también lo impone la base de datos
+ALTER TABLE thesis.theses ADD COLUMN IF NOT EXISTS risk_pct double precision;
+-- la restricción va por nombre y aparte: así existe aunque la columna viniera de antes
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'theses_risk_pct_cap'
+                   AND conrelid = 'thesis.theses'::regclass) THEN
+        ALTER TABLE thesis.theses ADD CONSTRAINT theses_risk_pct_cap
+            CHECK (risk_pct IS NULL OR (risk_pct > 0 AND risk_pct <= 0.01));
+    END IF;
+END $$;

@@ -50,6 +50,7 @@ class ResearchResult:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     trace_id: str | None = None
+    created_at: datetime | None = None   # solo al cargarla de thesis.research
 
 
 def _text(content) -> str:

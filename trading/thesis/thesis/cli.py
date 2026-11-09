@@ -6,6 +6,9 @@
   thesis search Q  búsqueda híbrida en la base de conocimiento (--k, --since AAAA-MM-DD, --category)
   thesis research Q  RAG agéntico: Claude investiga con las herramientas y el código califica la evidencia
                      (llama a la API de Anthropic: cuesta dinero; --no-save para no guardar en thesis.research)
+  thesis propose PAR  investigación + señales técnicas -> tesis en borrador (draft). NO ejecuta nada
+                      (--research ID reutiliza una investigación guardada; --question para otra pregunta)
+  thesis list         últimas tesis y su estado
 
 Las fases siguientes añaden `pending`, `approve <id>` y `reject <id>` (confirmación humana).
 """
@@ -189,6 +192,125 @@ def research(question: str, save: bool) -> int:
     return 0 if r.status == "sufficient" else 3
 
 
+DEFAULT_QUESTION = ("¿Hay una oportunidad de compra spot en {symbol} para las próximas 24-72 horas? Revisa las "
+                    "noticias recientes que le afecten (cripto, reguladores, bancos centrales), el contexto macro y "
+                    "el estado técnico del par.")
+_SYMBOL = re.compile(r"[A-Z0-9]{2,10}/[A-Z]{3,5}")
+
+
+def _reuse_problem(r, symbol: str, max_age_hours: float, now=None) -> str | None:
+    """Una investigación reutilizada debe ser reciente y tratar del mismo par (su evidencia caduca)."""
+    from datetime import datetime, timedelta, timezone
+    now = now or datetime.now(timezone.utc)
+    if r.created_at is None or now - r.created_at > timedelta(hours=max_age_hours):
+        return f"la investigación es demasiado antigua (más de {max_age_hours:g} h): lanza una nueva"
+    base = symbol.split("/")[0]
+    if base not in r.question.upper():
+        return f"la investigación no trata de {base}: su evidencia no sirve para {symbol}"
+    return None
+
+
+def _run_propose(symbol: str, question: str | None, research_id: int | None, s, save: bool):
+    """Devuelve (investigación, decisión, id de la tesis o None, id de la investigación o None)."""
+    import anthropic
+    import psycopg
+
+    from .decision.analyst import Decision, Limits, decide
+    from .decision.signals import technical_snapshot
+    from .decision.store import save_draft
+    from .retrieval.agent import ResearchResult
+    from .retrieval.store import load_research
+    from .telemetry import init_tracing
+
+    tracer = init_tracing(s.phoenix_endpoint)
+    with psycopg.connect(s.db_dsn, connect_timeout=5, autocommit=True) as conn:
+        try:
+            signals = technical_snapshot(conn, symbol)
+        except LookupError as e:
+            return ResearchResult(question or "", "", "insufficient"), Decision("skipped", reasons=[str(e)]), None, None
+        if research_id is not None:
+            r = load_research(conn, research_id)
+            problem = (f"no existe thesis.research #{research_id}" if r is None
+                       else _reuse_problem(r, symbol, s.ttl_hours))
+            if problem:
+                return ResearchResult("", "", "insufficient"), Decision("skipped", reasons=[problem]), None, None
+        else:
+            r, research_id, save_error = _run_research(question or DEFAULT_QUESTION.format(symbol=symbol), s, save)
+            if save_error:   # sin investigación guardada la tesis perdería su trazabilidad: no se guarda
+                save = False
+                print(f"No se pudo guardar la investigación ({save_error}): la tesis no se guardará.")
+        d = decide(r, signals, anthropic.Anthropic(), s.analyst_model,
+                   Limits(s.max_position_pct, s.max_risk_pct, s.ttl_hours), tracer=tracer)
+        tid = save_draft(conn, d, research_id, r, signals, s.ttl_hours) if save and d.status == "draft" else None
+    return r, d, tid, research_id
+
+
+def propose(symbol: str, question: str | None, research_id: int | None, save: bool) -> int:
+    import psycopg
+
+    if not _SYMBOL.fullmatch(symbol):
+        print("El par debe tener el formato BASE/COTIZADA, p. ej. BTC/USDT")
+        return 1
+    s = load_settings()
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        print("Falta ANTHROPIC_API_KEY: escríbela tú en el .env de trading/thesis (nunca en el código).")
+        return 1
+    try:
+        r, d, tid, rid = _run_propose(symbol, question, research_id, s, save)
+    except psycopg.errors.IntegrityError as e:   # un CHECK de la base de datos rechazó la tesis: defensa final
+        print(f"La base de datos rechazó la tesis ({type(e).__name__}): no cumple los límites de db/thesis.sql.")
+        return 1
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde o falta un esquema ({type(e).__name__}): prueba thesis status.")
+        return 1
+    if rid:
+        print(f"Investigación: thesis.research #{rid} ({STATUS_LABEL.get(r.status, r.status)})")
+    print(f"Analista: {d.status}{' · ' + d.model if d.model else ''} · {d.input_tokens} tokens de entrada, "
+          f"{d.output_tokens} de salida")
+    for reason in d.reasons:
+        print(f"  ✗ {_printable(reason)}")
+    p = d.proposal
+    if d.status == "draft" and p:
+        print(f"\nTesis{' #' + str(tid) if tid else ' (sin guardar)'} · {p.symbol} · compra spot · borrador")
+        print(f"  entrada {p.entry:g} · stop {p.stop:g} (−{p.stop_distance:.2%}) · objetivo {p.take_profit:g} "
+              f"(+{p.take_profit / p.entry - 1:.2%})")
+        print(f"  tamaño {p.size_pct:.2%} del capital paper · riesgo {p.risk_pct:.2%} · horizonte {p.horizon_hours} h · "
+              f"confianza {p.confidence:.0%}")
+        print(f"  por qué: {_printable(p.rationale)}")
+        print(f"  se invalida si: {_printable(p.invalidation)}")
+        print(f"  evidencia: {', '.join(p.evidence_refs)}")
+        for note in d.notes:
+            print(f"  ⚠ {note}")
+        print(f"No se ha ejecutado nada: la tesis caduca en {s.ttl_hours:g} h; el guard, el revisor y tu confirmación "
+              "llegan en la fase 5.")
+        return 0
+    return 3 if d.status in ("no_trade", "skipped", "rejected") else 1
+
+
+def _list_rows(s) -> list[dict]:
+    import psycopg
+
+    from .decision.store import list_theses
+    with psycopg.connect(s.db_dsn, connect_timeout=5) as conn:
+        return list_theses(conn)
+
+
+def list_cmd() -> int:
+    import psycopg
+    try:
+        rows = _list_rows(load_settings())
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde o falta aplicar db/thesis.sql ({type(e).__name__}).")
+        return 1
+    if not rows:
+        print("No hay tesis todavía (thesis propose BTC/USDT).")
+    for t in rows:
+        print(f"#{t['id']} {str(t['created_at'])[:16]} · {t['symbol']} · {t['status']} · entrada {t['entry']:g} · "
+              f"stop {t['stop']:g} · objetivo {t['take_profit'] or 0:g} · tamaño {t['size_pct']:.2%} · "
+              f"riesgo {(t['risk_pct'] or 0):.2%} · confianza {t['confidence']:.0%} · caduca {str(t['expires_at'])[:16]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="thesis", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -203,7 +325,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("research")
     p.add_argument("question")
     p.add_argument("--no-save", action="store_true")
+    p = sub.add_parser("propose")
+    p.add_argument("symbol")
+    p.add_argument("--research", type=int)
+    p.add_argument("--question")
+    p.add_argument("--no-save", action="store_true")
+    sub.add_parser("list")
     args = parser.parse_args(argv)
+    if args.command == "propose":
+        return propose(args.symbol, args.question, args.research, save=not args.no_save)
+    if args.command == "list":
+        return list_cmd()
     if args.command == "research":
         return research(args.question, save=not args.no_save)
     if args.command == "search":
