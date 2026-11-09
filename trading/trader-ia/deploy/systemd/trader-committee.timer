@@ -1,0 +1,9 @@
+[Unit]
+Description=trader-ia: comité cada 8 horas
+
+[Timer]
+OnCalendar=*-*-* 00/8:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

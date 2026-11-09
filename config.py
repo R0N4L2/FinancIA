@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = "claude-sonnet-4-6"
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")  # se puede cambiar en .env
 
 EXCHANGES = {
     "binance": {
@@ -25,4 +25,7 @@ DEFAULT_EXCHANGE = "binance"
 DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT", "SOL/USDT"]
 PREDICTION_PERIODS = 7  # días a predecir
 
-SUPABASE_DB_URL = os.getenv("SUPABASE_DB_URL", "")
+# PostgreSQL local: el esquema `financia` vive en la misma base que trading/trader-ia
+FINANCIA_DB_DSN = os.getenv("FINANCIA_DB_DSN", "dbname=trader_ia")
+# Base de trading/trader-ia (bots en dry-run, riesgo, decisiones de IA): solo lectura desde FinancIA
+TRADER_DB_DSN = os.getenv("TRADER_DB_DSN", "dbname=trader_ia")

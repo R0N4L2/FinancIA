@@ -1,5 +1,6 @@
 import sys
 import os
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -8,10 +9,14 @@ from data import historical_db
 
 
 @pytest.fixture
-def isolated_db(tmp_path, monkeypatch):
-    """Apunta historical_db a un .db temporal para no tocar data/historical/financia.db real."""
-    db_dir = tmp_path / "historical"
-    monkeypatch.setattr(historical_db, "_DB_DIR", str(db_dir))
-    monkeypatch.setattr(historical_db, "_DB_PATH", str(db_dir / "test.db"))
+def isolated_db(monkeypatch):
+    """Apunta historical_db a un esquema temporal de PostgreSQL para no tocar el esquema `financia` real."""
+    schema = f"financia_test_{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(historical_db, "SCHEMA", schema)
     historical_db.init_db()
-    return historical_db
+    yield historical_db
+    conn = historical_db.get_connection()
+    with conn.cursor() as cur:
+        cur.execute(f'DROP SCHEMA "{schema}" CASCADE')
+    conn.commit()
+    conn.close()

@@ -1,0 +1,47 @@
+{
+ "signals": {
+  "fear_greed": {
+   "value": 28,
+   "classification": "Fear",
+   "source": "alternative-me"
+  },
+  "mempool_fees": {
+   "fastest_fee": 3,
+   "half_hour_fee": 3,
+   "hour_fee": 3,
+   "economy_fee": 2,
+   "minimum_fee": 1,
+   "source": "mempool"
+  },
+  "dxy": {
+   "symbol": "DX-Y.NYB",
+   "price": 102.279,
+   "change_pct": -0.019,
+   "source": "yahoo-finance"
+  },
+  "vix": {
+   "symbol": "^VIX",
+   "price": 25.64,
+   "change_pct": -9.013,
+   "source": "yahoo-finance"
+  },
+  "gold": {
+   "symbol": "GC=F",
+   "price": 4074.9,
+   "change_pct": -0.938,
+   "source": "yahoo-finance"
+  },
+  "treasury_10y": {
+   "symbol": "^TNX",
+   "price": 4.859,
+   "change_pct": 0.455,
+   "source": "yahoo-finance"
+  },
+  "btc_dominance": {
+   "btc_dominance_pct": 59.35,
+   "source": "coingecko"
+  }
+ },
+ "source": "multi",
+ "timestamp": "2026-11-08T04:51:48.145632+00:00"
+}

@@ -6,3 +6,7 @@ __pycache__/
 .venv/
 data/historical/*.db
 logs/
+
+# Enlaces que Streamlit crea a su skill dentro del .venv (locales, no se versionan)
+.agents/
+.claude/skills/

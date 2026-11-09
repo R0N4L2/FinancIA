@@ -1,0 +1,34 @@
+{
+ "yields": [
+  {
+   "maturity": "3M",
+   "rate": 4.0,
+   "symbol": "^IRX"
+  },
+  {
+   "maturity": "5Y",
+   "rate": 4.648,
+   "symbol": "^FVX"
+  },
+  {
+   "maturity": "10Y",
+   "rate": 4.859,
+   "symbol": "^TNX"
+  },
+  {
+   "maturity": "30Y",
+   "rate": 5.26,
+   "symbol": "^TYX"
+  }
+ ],
+ "spread_2s10s": null,
+ "spread_3m10y": 0.859,
+ "inverted": false,
+ "inversion_basis": [
+  "spread_3m10y"
+ ],
+ "yields_source": "yahoo-finance",
+ "treasury_records": 20,
+ "fetched_at": "2026-11-08T04:51:51.345528+00:00",
+ "source": "treasury"
+}

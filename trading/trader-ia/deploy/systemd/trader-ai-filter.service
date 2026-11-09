@@ -1,0 +1,15 @@
+[Unit]
+Description=trader-ia: filtro local de IA (límite duro 2,5 GB de RAM)
+
+[Service]
+WorkingDirectory=%h/trader-ia
+EnvironmentFile=-%h/trader-ia/ai_filter.env
+ExecStart=%h/trader-ia/.venv/bin/python -m trader.ai_filter.service ${AI_FILTER_MODEL}
+Restart=on-failure
+RestartSec=20
+MemoryMax=2500M
+MemorySwapMax=0
+CPUQuota=200%
+
+[Install]
+WantedBy=default.target

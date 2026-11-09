@@ -1,0 +1,20 @@
+.venv/
+slow_llm/.venv/
+__pycache__/
+.pytest_cache/
+# Modelos de IA (varios GB): se descargan aparte, ver DECISIONES.md
+models/
+# Datos y resultados generados
+user_data/data/
+user_data/models/
+user_data/logs/
+user_data/backtest_results/
+user_data/bench/
+user_data/plot/
+user_data/hyperopt_results/
+user_data/risk_latest.json
+user_data/*.sqlite*
+ai_filter.env
+*.env
+bin/
+user_data/reports/

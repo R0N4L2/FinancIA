@@ -1,0 +1,10 @@
+[Unit]
+Description=FinancIA: histórico de 10 años, KPIs y predicciones a 7 días (PostgreSQL local)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/FinancIA
+ExecStart=%h/FinancIA/scripts/daily_run.sh
+TimeoutStartSec=2h
+Nice=10

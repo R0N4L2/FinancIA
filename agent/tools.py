@@ -181,7 +181,7 @@ TOOLS = [
     },
     {
         "name": "get_price_history_db",
-        "description": "Consulta el histórico local de precios (hasta 10 años, crypto y acciones) guardado en la base de datos SQLite, en vez de pedirlo en vivo al exchange/Yahoo Finance. Útil para rangos largos que la API en vivo no cubre bien. Requiere haber corrido el backfill previamente.",
+        "description": "Consulta el histórico local de precios (hasta 10 años, crypto y acciones) guardado en el PostgreSQL local, en vez de pedirlo en vivo al exchange/Yahoo Finance. Útil para rangos largos que la API en vivo no cubre bien. Requiere haber corrido el backfill previamente.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -192,6 +192,17 @@ TOOLS = [
                 "end_date": {"type": "string", "description": "Fecha fin ISO (YYYY-MM-DD), opcional"},
             },
             "required": ["asset_class", "symbol"],
+        },
+    },
+    {
+        "name": "get_trading_status",
+        "description": "Estado del trading SIMULADO (dry-run) de trading/trader-ia, en solo lectura: resultados de los dos bots del A/B (sin IA y con IA), riesgo (volatilidad, VaR y CVaR al 95%), pesos de cartera, VaR Monte Carlo, y las últimas decisiones del filtro de IA y del comité. No permite operar ni crear órdenes.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "symbol": {"type": "string", "description": "Par opcional para filtrar, ej: BTC/USDT. Sin símbolo devuelve todo."},
+            },
+            "required": [],
         },
     },
 ]

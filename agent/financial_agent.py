@@ -12,6 +12,7 @@ from data.sentiment import (
 )
 from data.market_news import get_stock_news, get_market_news
 from data.historical_db import query_ohlcv
+from data.trading_status import get_trading_status
 from agent.sentiment_analyzer import analyze_sentiment
 from config import ANTHROPIC_API_KEY, ANTHROPIC_MODEL
 from agent.tools import TOOLS
@@ -25,6 +26,7 @@ Tus capacidades:
 - Predecir precios usando modelos de Machine Learning (Gradient Boosting con features técnicos)
 - Ejecutar paper trading para simular estrategias sin riesgo
 - Analizar acciones tradicionales y ETFs
+- Consultar en solo lectura el trading simulado de trader-ia (bots, VaR, cartera, decisiones de IA)
 
 Cuando analices un activo:
 1. Obtén el precio actual y contexto 24h
@@ -158,6 +160,11 @@ def run_tool(tool_name: str, tool_input: dict) -> str:
                 "avg_volume": float(df["volume"].mean()),
             }
             return json.dumps(summary, default=str)
+
+        elif tool_name == "get_trading_status":
+            symbol = tool_input.get("symbol")
+            result = get_trading_status(symbol.strip().upper() if symbol else None)
+            return json.dumps(result, default=str)
 
         return json.dumps({"error": f"Tool desconocida: {tool_name}"})
 

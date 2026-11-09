@@ -1,0 +1,9 @@
+[Unit]
+Description=thesis: ingesta de contexto cada hora
+
+[Timer]
+OnCalendar=*-*-* *:10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

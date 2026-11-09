@@ -1,0 +1,14 @@
+[project]
+name = "slow-llm"
+version = "0.1.0"
+description = "Capa lenta local: AirLLM en CPU (entorno separado para no mezclar PyTorch con Freqtrade)"
+requires-python = ">=3.12,<3.13"
+dependencies = ["airllm==4.0.0", "torch>=2.4", "transformers>=4.49,<6", "psycopg[binary]"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

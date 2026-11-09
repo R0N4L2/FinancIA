@@ -1,0 +1,13 @@
+[Unit]
+Description=trader-ia: bot base SIN IA en dry-run (simulado, sin claves)
+After=network-online.target postgresql.service
+
+[Service]
+WorkingDirectory=%h/trader-ia
+ExecStart=%h/.local/bin/uv run freqtrade trade --userdir user_data -c user_data/config.json -s BaselineTrend --logfile user_data/logs/bot_baseline.log
+Restart=on-failure
+RestartSec=30
+MemoryMax=1500M
+
+[Install]
+WantedBy=default.target

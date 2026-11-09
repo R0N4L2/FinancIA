@@ -1,0 +1,594 @@
+{
+ "source": "fred-graph",
+ "formula": "net_liquidity = WALCL - WDTGAL - RRPONTSYD, in USD billions: WALCL and WDTGAL are USD millions divided by 1,000; RRPONTSYD is already USD billions",
+ "alignment": "One point per WALCL Wednesday. WDTGAL must be reported for that same Wednesday. RRPONTSYD is taken from that Wednesday, or when that day is blank on or after 2013-09-23, from Tuesday only; before that date a blank Wednesday has no fallback. Each point names the RRP date used. Weeks without an aligned TGA or RRP value are skipped and counted, never filled with zero.",
+ "method": {
+  "formula": "net_liquidity = WALCL - WDTGAL - RRPONTSYD, in USD billions: WALCL and WDTGAL are USD millions divided by 1,000; RRPONTSYD is already USD billions",
+  "components": {
+   "WALCL": {
+    "term": "Federal Reserve total assets",
+    "observed": "Wednesday level",
+    "units": "USD millions",
+    "conversion": "divided by 1,000 to USD billions"
+   },
+   "WDTGAL": {
+    "term": "Treasury General Account",
+    "observed": "Wednesday level",
+    "units": "USD millions",
+    "conversion": "divided by 1,000 to USD billions"
+   },
+   "RRPONTSYD": {
+    "term": "Fed overnight reverse repo",
+    "observed": "daily, business days",
+    "units": "USD billions",
+    "conversion": "none: already USD billions",
+    "alignment": "the value for the WALCL Wednesday; when blank on or after 2013-09-23, Tuesday only; no fallback before that date. Reported per point as reverse_repo_observed_at; never a later day"
+   }
+  },
+  "alignment": "One point per WALCL Wednesday. WDTGAL must be reported for that same Wednesday. RRPONTSYD is taken from that Wednesday, or when that day is blank on or after 2013-09-23, from Tuesday only; before that date a blank Wednesday has no fallback. Each point names the RRP date used. Weeks without an aligned TGA or RRP value are skipped and counted, never filled with zero.",
+  "tga_choice": "The Treasury General Account term is WDTGAL (Wednesday level), not WTREGEN (week average), so all three terms describe the same Wednesday. WTREGEN is not a drop-in replacement: subtracting a week average from Wednesday-level total assets mixes two different measures. WTREGEN is served on its own by intel_fed_liquidity_series."
+ },
+ "units": "USD billions",
+ "measure": "amount_outstanding",
+ "frequency": "weekly, as of Wednesday",
+ "latest": {
+  "observed_at": "2026-11-04",
+  "value": 5811.672,
+  "units": "USD billions",
+  "fed_total_assets": 6748.145,
+  "treasury_general_account": 936.248,
+  "reverse_repo": 0.225,
+  "reverse_repo_observed_at": "2026-11-04"
+ },
+ "previous": {
+  "observed_at": "2026-10-28",
+  "value": 5729.827,
+  "units": "USD billions",
+  "fed_total_assets": 6745.635,
+  "treasury_general_account": 1015.632,
+  "reverse_repo": 0.176,
+  "reverse_repo_observed_at": "2026-10-28"
+ },
+ "change": {
+  "absolute": 81.845,
+  "units": "USD billions",
+  "pct": 1.4284,
+  "from": "2026-10-28",
+  "to": "2026-11-04",
+  "basis": "vs previous observation"
+ },
+ "components": {
+  "WALCL": {
+   "label": "Federal Reserve total assets",
+   "units": "USD millions",
+   "frequency": "weekly, as of Wednesday",
+   "measure": "amount_outstanding",
+   "release": "H.4.1 Factors Affecting Reserve Balances",
+   "latest": {
+    "observed_at": "2026-11-04",
+    "value": 6748145.0,
+    "units": "USD millions"
+   },
+   "freshness": {
+    "latest_age_days": 4,
+    "expected_max_age_days": 10,
+    "stale": false
+   }
+  },
+  "WDTGAL": {
+   "label": "Treasury General Account (Wednesday level)",
+   "units": "USD millions",
+   "frequency": "weekly, as of Wednesday",
+   "measure": "amount_outstanding",
+   "release": "H.4.1 Factors Affecting Reserve Balances",
+   "latest": {
+    "observed_at": "2026-11-04",
+    "value": 936248.0,
+    "units": "USD millions"
+   },
+   "freshness": {
+    "latest_age_days": 4,
+    "expected_max_age_days": 10,
+    "stale": false
+   }
+  },
+  "RRPONTSYD": {
+   "label": "Fed overnight reverse repo",
+   "units": "USD billions",
+   "frequency": "daily (business days)",
+   "measure": "amount_outstanding",
+   "release": "Temporary Open Market Operations",
+   "latest": {
+    "observed_at": "2026-11-06",
+    "value": 0.15,
+    "units": "USD billions"
+   },
+   "freshness": {
+    "latest_age_days": 2,
+    "expected_max_age_days": 6,
+    "stale": false
+   }
+  }
+ },
+ "first_observed_at": "2003-03-19",
+ "skipped_weeks": 539,
+ "order": "newest_first",
+ "count": 52,
+ "points": [
+  {
+   "observed_at": "2026-11-04",
+   "value": 5811.672,
+   "units": "USD billions",
+   "fed_total_assets": 6748.145,
+   "treasury_general_account": 936.248,
+   "reverse_repo": 0.225,
+   "reverse_repo_observed_at": "2026-11-04"
+  },
+  {
+   "observed_at": "2026-10-28",
+   "value": 5729.827,
+   "units": "USD billions",
+   "fed_total_assets": 6745.635,
+   "treasury_general_account": 1015.632,
+   "reverse_repo": 0.176,
+   "reverse_repo_observed_at": "2026-10-28"
+  },
+  {
+   "observed_at": "2026-10-21",
+   "value": 5808.214,
+   "units": "USD billions",
+   "fed_total_assets": 6753.604,
+   "treasury_general_account": 945.153,
+   "reverse_repo": 0.237,
+   "reverse_repo_observed_at": "2026-10-21"
+  },
+  {
+   "observed_at": "2026-10-14",
+   "value": 5869.615,
+   "units": "USD billions",
+   "fed_total_assets": 6755.639,
+   "treasury_general_account": 885.823,
+   "reverse_repo": 0.201,
+   "reverse_repo_observed_at": "2026-10-14"
+  },
+  {
+   "observed_at": "2026-10-07",
+   "value": 5859.439,
+   "units": "USD billions",
+   "fed_total_assets": 6747.56,
+   "treasury_general_account": 885.783,
+   "reverse_repo": 2.338,
+   "reverse_repo_observed_at": "2026-10-07"
+  },
+  {
+   "observed_at": "2026-09-30",
+   "value": 5747.446,
+   "units": "USD billions",
+   "fed_total_assets": 6743.031,
+   "treasury_general_account": 984.046,
+   "reverse_repo": 11.539,
+   "reverse_repo_observed_at": "2026-09-30"
+  },
+  {
+   "observed_at": "2026-09-23",
+   "value": 5799.926,
+   "units": "USD billions",
+   "fed_total_assets": 6747.704,
+   "treasury_general_account": 947.317,
+   "reverse_repo": 0.461,
+   "reverse_repo_observed_at": "2026-09-23"
+  },
+  {
+   "observed_at": "2026-09-16",
+   "value": 5749.465,
+   "units": "USD billions",
+   "fed_total_assets": 6746.548,
+   "treasury_general_account": 991.708,
+   "reverse_repo": 5.375,
+   "reverse_repo_observed_at": "2026-09-16"
+  },
+  {
+   "observed_at": "2026-09-09",
+   "value": 5896.482,
+   "units": "USD billions",
+   "fed_total_assets": 6740.619,
+   "treasury_general_account": 843.705,
+   "reverse_repo": 0.432,
+   "reverse_repo_observed_at": "2026-09-09"
+  },
+  {
+   "observed_at": "2026-09-02",
+   "value": 5792.315,
+   "units": "USD billions",
+   "fed_total_assets": 6737.204,
+   "treasury_general_account": 944.364,
+   "reverse_repo": 0.525,
+   "reverse_repo_observed_at": "2026-09-02"
+  },
+  {
+   "observed_at": "2026-08-26",
+   "value": 5770.775,
+   "units": "USD billions",
+   "fed_total_assets": 6730.912,
+   "treasury_general_account": 959.435,
+   "reverse_repo": 0.702,
+   "reverse_repo_observed_at": "2026-08-26"
+  },
+  {
+   "observed_at": "2026-08-19",
+   "value": 5808.976,
+   "units": "USD billions",
+   "fed_total_assets": 6745.699,
+   "treasury_general_account": 936.406,
+   "reverse_repo": 0.317,
+   "reverse_repo_observed_at": "2026-08-19"
+  },
+  {
+   "observed_at": "2026-08-12",
+   "value": 5799.825,
+   "units": "USD billions",
+   "fed_total_assets": 6759.955,
+   "treasury_general_account": 959.405,
+   "reverse_repo": 0.725,
+   "reverse_repo_observed_at": "2026-08-12"
+  },
+  {
+   "observed_at": "2026-08-05",
+   "value": 5817.592,
+   "units": "USD billions",
+   "fed_total_assets": 6748.567,
+   "treasury_general_account": 929.325,
+   "reverse_repo": 1.65,
+   "reverse_repo_observed_at": "2026-08-05"
+  },
+  {
+   "observed_at": "2026-07-29",
+   "value": 5765.172,
+   "units": "USD billions",
+   "fed_total_assets": 6738.19,
+   "treasury_general_account": 970.442,
+   "reverse_repo": 2.576,
+   "reverse_repo_observed_at": "2026-07-29"
+  },
+  {
+   "observed_at": "2026-07-22",
+   "value": 5911.585,
+   "units": "USD billions",
+   "fed_total_assets": 6747.378,
+   "treasury_general_account": 835.417,
+   "reverse_repo": 0.376,
+   "reverse_repo_observed_at": "2026-07-22"
+  },
+  {
+   "observed_at": "2026-07-15",
+   "value": 5946.901,
+   "units": "USD billions",
+   "fed_total_assets": 6743.028,
+   "treasury_general_account": 795.976,
+   "reverse_repo": 0.151,
+   "reverse_repo_observed_at": "2026-07-15"
+  },
+  {
+   "observed_at": "2026-07-08",
+   "value": 5983.018,
+   "units": "USD billions",
+   "fed_total_assets": 6735.609,
+   "treasury_general_account": 749.244,
+   "reverse_repo": 3.347,
+   "reverse_repo_observed_at": "2026-07-08"
+  },
+  {
+   "observed_at": "2026-07-01",
+   "value": 5916.204,
+   "units": "USD billions",
+   "fed_total_assets": 6724.564,
+   "treasury_general_account": 807.359,
+   "reverse_repo": 1.001,
+   "reverse_repo_observed_at": "2026-07-01"
+  },
+  {
+   "observed_at": "2026-06-24",
+   "value": 5829.266,
+   "units": "USD billions",
+   "fed_total_assets": 6735.645,
+   "treasury_general_account": 901.845,
+   "reverse_repo": 4.534,
+   "reverse_repo_observed_at": "2026-06-24"
+  },
+  {
+   "observed_at": "2026-06-17",
+   "value": 5773.094,
+   "units": "USD billions",
+   "fed_total_assets": 6736.424,
+   "treasury_general_account": 956.502,
+   "reverse_repo": 6.828,
+   "reverse_repo_observed_at": "2026-06-17"
+  },
+  {
+   "observed_at": "2026-06-10",
+   "value": 5923.926,
+   "units": "USD billions",
+   "fed_total_assets": 6725.397,
+   "treasury_general_account": 801.084,
+   "reverse_repo": 0.387,
+   "reverse_repo_observed_at": "2026-06-10"
+  },
+  {
+   "observed_at": "2026-06-03",
+   "value": 5863.711,
+   "units": "USD billions",
+   "fed_total_assets": 6711.495,
+   "treasury_general_account": 845.722,
+   "reverse_repo": 2.062,
+   "reverse_repo_observed_at": "2026-06-03"
+  },
+  {
+   "observed_at": "2026-05-27",
+   "value": 5859.87,
+   "units": "USD billions",
+   "fed_total_assets": 6704.383,
+   "treasury_general_account": 842.66,
+   "reverse_repo": 1.853,
+   "reverse_repo_observed_at": "2026-05-27"
+  },
+  {
+   "observed_at": "2026-05-20",
+   "value": 5906.797,
+   "units": "USD billions",
+   "fed_total_assets": 6713.643,
+   "treasury_general_account": 781.979,
+   "reverse_repo": 24.867,
+   "reverse_repo_observed_at": "2026-05-20"
+  },
+  {
+   "observed_at": "2026-05-13",
+   "value": 5917.363,
+   "units": "USD billions",
+   "fed_total_assets": 6728.502,
+   "treasury_general_account": 807.42,
+   "reverse_repo": 3.719,
+   "reverse_repo_observed_at": "2026-05-13"
+  },
+  {
+   "observed_at": "2026-05-06",
+   "value": 5845.115,
+   "units": "USD billions",
+   "fed_total_assets": 6709.505,
+   "treasury_general_account": 862.757,
+   "reverse_repo": 1.633,
+   "reverse_repo_observed_at": "2026-05-06"
+  },
+  {
+   "observed_at": "2026-04-29",
+   "value": 5711.101,
+   "units": "USD billions",
+   "fed_total_assets": 6699.95,
+   "treasury_general_account": 988.102,
+   "reverse_repo": 0.747,
+   "reverse_repo_observed_at": "2026-04-29"
+  },
+  {
+   "observed_at": "2026-04-22",
+   "value": 5699.709,
+   "units": "USD billions",
+   "fed_total_assets": 6707.419,
+   "treasury_general_account": 1007.172,
+   "reverse_repo": 0.538,
+   "reverse_repo_observed_at": "2026-04-22"
+  },
+  {
+   "observed_at": "2026-04-15",
+   "value": 5781.038,
+   "units": "USD billions",
+   "fed_total_assets": 6705.696,
+   "treasury_general_account": 924.435,
+   "reverse_repo": 0.223,
+   "reverse_repo_observed_at": "2026-04-15"
+  },
+  {
+   "observed_at": "2026-04-08",
+   "value": 5996.615,
+   "units": "USD billions",
+   "fed_total_assets": 6693.871,
+   "treasury_general_account": 697.079,
+   "reverse_repo": 0.177,
+   "reverse_repo_observed_at": "2026-04-08"
+  },
+  {
+   "observed_at": "2026-04-01",
+   "value": 5869.684,
+   "units": "USD billions",
+   "fed_total_assets": 6675.344,
+   "treasury_general_account": 803.553,
+   "reverse_repo": 2.107,
+   "reverse_repo_observed_at": "2026-04-01"
+  },
+  {
+   "observed_at": "2026-03-25",
+   "value": 5818.972,
+   "units": "USD billions",
+   "fed_total_assets": 6657.161,
+   "treasury_general_account": 837.412,
+   "reverse_repo": 0.777,
+   "reverse_repo_observed_at": "2026-03-25"
+  },
+  {
+   "observed_at": "2026-03-18",
+   "value": 5779.408,
+   "units": "USD billions",
+   "fed_total_assets": 6655.939,
+   "treasury_general_account": 875.833,
+   "reverse_repo": 0.698,
+   "reverse_repo_observed_at": "2026-03-18"
+  },
+  {
+   "observed_at": "2026-03-11",
+   "value": 5839.986,
+   "units": "USD billions",
+   "fed_total_assets": 6646.344,
+   "treasury_general_account": 805.806,
+   "reverse_repo": 0.552,
+   "reverse_repo_observed_at": "2026-03-11"
+  },
+  {
+   "observed_at": "2026-03-04",
+   "value": 5781.038,
+   "units": "USD billions",
+   "fed_total_assets": 6628.894,
+   "treasury_general_account": 846.979,
+   "reverse_repo": 0.877,
+   "reverse_repo_observed_at": "2026-03-04"
+  },
+  {
+   "observed_at": "2026-02-25",
+   "value": 5773.663,
+   "units": "USD billions",
+   "fed_total_assets": 6613.797,
+   "treasury_general_account": 838.975,
+   "reverse_repo": 1.159,
+   "reverse_repo_observed_at": "2026-02-25"
+  },
+  {
+   "observed_at": "2026-02-18",
+   "value": 5723.685,
+   "units": "USD billions",
+   "fed_total_assets": 6613.395,
+   "treasury_general_account": 888.854,
+   "reverse_repo": 0.856,
+   "reverse_repo_observed_at": "2026-02-18"
+  },
+  {
+   "observed_at": "2026-02-11",
+   "value": 5710.801,
+   "units": "USD billions",
+   "fed_total_assets": 6622.382,
+   "treasury_general_account": 910.533,
+   "reverse_repo": 1.048,
+   "reverse_repo_observed_at": "2026-02-11"
+  },
+  {
+   "observed_at": "2026-02-04",
+   "value": 5695.758,
+   "units": "USD billions",
+   "fed_total_assets": 6605.909,
+   "treasury_general_account": 907.737,
+   "reverse_repo": 2.414,
+   "reverse_repo_observed_at": "2026-02-04"
+  },
+  {
+   "observed_at": "2026-01-28",
+   "value": 5633.76,
+   "units": "USD billions",
+   "fed_total_assets": 6587.568,
+   "treasury_general_account": 952.705,
+   "reverse_repo": 1.103,
+   "reverse_repo_observed_at": "2026-01-28"
+  },
+  {
+   "observed_at": "2026-01-21",
+   "value": 5710.067,
+   "units": "USD billions",
+   "fed_total_assets": 6584.58,
+   "treasury_general_account": 871.169,
+   "reverse_repo": 3.344,
+   "reverse_repo_observed_at": "2026-01-21"
+  },
+  {
+   "observed_at": "2026-01-14",
+   "value": 5801.416,
+   "units": "USD billions",
+   "fed_total_assets": 6581.7,
+   "treasury_general_account": 777.061,
+   "reverse_repo": 3.223,
+   "reverse_repo_observed_at": "2026-01-14"
+  },
+  {
+   "observed_at": "2026-01-07",
+   "value": 5785.449,
+   "units": "USD billions",
+   "fed_total_assets": 6573.602,
+   "treasury_general_account": 783.571,
+   "reverse_repo": 4.582,
+   "reverse_repo_observed_at": "2026-01-07"
+  },
+  {
+   "observed_at": "2025-12-31",
+   "value": 5661.772,
+   "units": "USD billions",
+   "fed_total_assets": 6640.618,
+   "treasury_general_account": 872.853,
+   "reverse_repo": 105.993,
+   "reverse_repo_observed_at": "2025-12-31"
+  },
+  {
+   "observed_at": "2025-12-24",
+   "value": 5774.891,
+   "units": "USD billions",
+   "fed_total_assets": 6581.231,
+   "treasury_general_account": 801.537,
+   "reverse_repo": 4.803,
+   "reverse_repo_observed_at": "2025-12-24"
+  },
+  {
+   "observed_at": "2025-12-17",
+   "value": 5685.083,
+   "units": "USD billions",
+   "fed_total_assets": 6556.861,
+   "treasury_general_account": 861.417,
+   "reverse_repo": 10.361,
+   "reverse_repo_observed_at": "2025-12-17"
+  },
+  {
+   "observed_at": "2025-12-10",
+   "value": 5728.431,
+   "units": "USD billions",
+   "fed_total_assets": 6539.303,
+   "treasury_general_account": 805.827,
+   "reverse_repo": 5.045,
+   "reverse_repo_observed_at": "2025-12-10"
+  },
+  {
+   "observed_at": "2025-12-03",
+   "value": 5624.744,
+   "units": "USD billions",
+   "fed_total_assets": 6535.781,
+   "treasury_general_account": 908.523,
+   "reverse_repo": 2.514,
+   "reverse_repo_observed_at": "2025-12-03"
+  },
+  {
+   "observed_at": "2025-11-26",
+   "value": 5650.524,
+   "units": "USD billions",
+   "fed_total_assets": 6552.419,
+   "treasury_general_account": 899.678,
+   "reverse_repo": 2.217,
+   "reverse_repo_observed_at": "2025-11-26"
+  },
+  {
+   "observed_at": "2025-11-19",
+   "value": 5653.322,
+   "units": "USD billions",
+   "fed_total_assets": 6555.283,
+   "treasury_general_account": 900.832,
+   "reverse_repo": 1.129,
+   "reverse_repo_observed_at": "2025-11-19"
+  },
+  {
+   "observed_at": "2025-11-12",
+   "value": 5631.431,
+   "units": "USD billions",
+   "fed_total_assets": 6580.462,
+   "treasury_general_account": 943.145,
+   "reverse_repo": 5.886,
+   "reverse_repo_observed_at": "2025-11-12"
+  }
+ ],
+ "published_at": null,
+ "data_gaps": [
+  "FRED's keyless CSV carries observation dates only: published_at is null, and units/frequency come from the server's series catalog, not the payload.",
+  "The Treasury General Account term is WDTGAL (Wednesday level), not WTREGEN (week average), so all three terms describe the same Wednesday.",
+  "539 of 1247 WALCL weeks skipped (no aligned TGA or RRP value), first 2002-12-18, last 2018-12-05"
+ ],
+ "timestamp": "2026-11-08T04:51:53.616045+00:00"
+}

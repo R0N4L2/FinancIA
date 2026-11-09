@@ -1,0 +1,62 @@
+schema_version: 1
+model:
+  name: qwen3-1.7b
+  kind: endpoint
+  revision: unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q4_K_M.gguf
+endpoint:
+  # servidor de llama-cpp-python (python -m llama_cpp.server), solo en 127.0.0.1
+  base_url: http://127.0.0.1:8090/v1
+  dialect: generic
+  timeout_s: 20.0
+template:
+  mode: raw
+  # plantilla de chat de Qwen3 con el bloque de razonamiento vacío: responde sin pensar, en una pasada
+  raw: "<|im_start|>system\nYou are a cautious risk filter for spot crypto buy signals on 1h candles. Most of these signals lose money. Answer typed questions about the signal with a single token.<|im_end|>\n<|im_start|>user\nSignal:\n{state}\n\n{question}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  questions:
+    choice: 'Question: {instructions}
+
+      Options:
+
+      {options}
+
+      Answer with the identifier of the best option.'
+    option_line: '{identifier}. {key}{description}'
+    score: 'Question: {instructions}
+
+      Levels:
+
+      {levels}
+
+      Answer with the identifier of the level that applies.'
+    level_line: '{identifier}. {text}'
+    noul: 'Question: {instructions}
+
+      Answer with exactly one word, yes or no.'
+    choice_strategy: identifiers
+answers:
+  noul:
+    'true':
+    - {text: 'yes', id: 9693}
+    - {text: 'Yes', id: 9454}
+    - {text: ' yes', id: 9834}
+    - {text: ' Yes', id: 7414}
+    'false':
+    - {text: 'no', id: 2152}
+    - {text: 'No', id: 2753}
+    - {text: ' no', id: 902}
+    - {text: ' No', id: 2308}
+  identifiers:
+  - [{text: 'A', id: 32}, {text: ' A', id: 362}]
+  - [{text: 'B', id: 33}, {text: ' B', id: 425}]
+  - [{text: 'C', id: 34}, {text: ' C', id: 356}]
+  - [{text: 'D', id: 35}, {text: ' D', id: 422}]
+readout:
+  rung: auto
+  top_k: 20
+provenance:
+  author: trader-ia
+  created: '2026-10-30'
+  status: draft
+  launch: .venv/bin/python -m llama_cpp.server --model models/Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8090 --n_ctx 1280
+  notes:
+  - Filtro de compras del bot con IA. Lectura sí/no directa de los logits (sin generar texto).
