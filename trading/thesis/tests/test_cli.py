@@ -101,8 +101,11 @@ def test_propose_prints_the_draft_and_says_nothing_was_executed(monkeypatch, cap
         return (ResearchResult("q", "a", "sufficient"), Decision("draft", _proposal(), notes=["tamaño recortado"]),
                 12, 5)
     monkeypatch.setattr(cli, "_run_propose", fake)
+    from thesis.control.workflow import ControlResult
+    monkeypatch.setattr(cli, "_run_control", lambda s, tid: ControlResult("pending_confirmation", ["sólida"]))
     assert cli.main(["propose", "BTC/USDT", "--research", "5"]) == 0
     out = capsys.readouterr().out
+    assert "espera TU confirmación" in out and "thesis approve 12" in out
     assert seen == {"symbol": "BTC/USDT", "research_id": 5, "save": True}
     assert "#12" in out and "96" in out and "tamaño recortado" in out and "no se ha ejecutado" in out.lower()
 
@@ -153,3 +156,66 @@ def test_list_with_db_down_explains_instead_of_crashing(monkeypatch, capsys):
         raise psycopg.OperationalError("x")
     monkeypatch.setattr(cli, "_list_rows", down)
     assert cli.main(["list"]) == 1 and "PostgreSQL" in capsys.readouterr().out
+
+
+def test_approve_requires_an_interactive_human(monkeypatch, capsys):
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr("sys.stdin", type("NoTTY", (), {"isatty": lambda self: False})())
+    called = []
+    monkeypatch.setattr(cli, "_human", lambda *a: called.append(a) or (True, []))
+    assert cli.main(["approve", "3"]) == 1
+    assert not called and "terminal" in capsys.readouterr().out
+
+
+def test_approve_asks_to_type_the_pair(monkeypatch, capsys):
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr("sys.stdin", type("TTY", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr(cli, "_pending_one", lambda s, tid: {"id": tid, "symbol": "BTC/USDT", "entry": 100.0,
+                                                             "stop": 96.0, "take_profit": 110.0, "size_pct": 0.05,
+                                                             "risk_pct": 0.002, "confidence": 0.6,
+                                                             "expires_at": "2026-11-09 14:00", "verdict": "approve",
+                                                             "review_reasons": "ok"})
+    calls = []
+    monkeypatch.setattr(cli, "_human", lambda s, tid, decision, note, expected=None: calls.append((tid, decision))
+                        or (True, []))
+    monkeypatch.setattr("builtins.input", lambda prompt="": "ETH/USDT")
+    assert cli.main(["approve", "3"]) == 1 and not calls
+    monkeypatch.setattr("builtins.input", lambda prompt="": "BTC/USDT")
+    assert cli.main(["approve", "3"]) == 0 and calls == [(3, "approve")]
+    assert "paper" in capsys.readouterr().out.lower()
+
+
+def test_reject_does_not_need_confirmation(monkeypatch):
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    calls = []
+    monkeypatch.setattr(cli, "_human", lambda s, tid, decision, note, expected=None:
+                        calls.append((tid, decision, note)) or (True, []))
+    assert cli.main(["reject", "4", "--note", "no"]) == 0 and calls == [(4, "reject", "no")]
+
+
+def test_review_survives_state_errors_and_db_errors(monkeypatch, capsys):
+    from thesis.control.workflow import StateError
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+
+    def boom(s, tid):
+        raise StateError("la tesis #1 ya no está en draft")
+    monkeypatch.setattr(cli, "_run_control", boom)
+    assert cli.main(["review", "1"]) == 1 and "ya no está" in capsys.readouterr().out
+
+
+def test_approve_with_wrong_password_explains(monkeypatch, capsys):
+    import psycopg
+    monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr("sys.stdin", type("TTY", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr(cli, "_pending_one", lambda s, tid: {"id": tid, "symbol": "BTC/USDT", "entry": 100.0,
+                                                             "stop": 96.0, "take_profit": 110.0, "size_pct": 0.05,
+                                                             "risk_pct": 0.002, "confidence": 0.6,
+                                                             "expires_at": "x", "reviewer_model": "m",
+                                                             "review_reasons": "ok"})
+    monkeypatch.setattr("builtins.input", lambda prompt="": "BTC/USDT")
+
+    def bad_login(*a, **k):
+        raise psycopg.OperationalError("password authentication failed")
+    monkeypatch.setattr(cli, "_human", bad_login)
+    assert cli.main(["approve", "3"]) == 1 and "thesis_human" in capsys.readouterr().out

@@ -16,7 +16,7 @@ riesgo de `trading/trader-ia`. Arquitectura general: [docs/ARQUITECTURA.md](../.
 | 2 · Conocimiento | Noticias → CocoIndex (embeddings incrementales, `knowledge.news` + HNSW) → txtai (búsqueda híbrida en `knowledge_search`). `thesis index`, `thesis search` | ✅ |
 | 3 · RAG agéntico | Claude elige herramienta (noticias, macro, velas); el código califica la evidencia y pide reformular si es débil; respuesta citada en `thesis.research`. `thesis research` | ✅ |
 | 4 · Decisión | Señales técnicas en código + investigación → analista (`claude-sonnet-5-5`, JSON por esquema) → límites en código → tesis en borrador. `thesis propose`, `thesis list`. Sin ejecutar | ✅ |
-| 5 · Control | Guard determinista → revisor (`claude-opus-5-5`) → `thesis approve/reject` | pendiente |
+| 5 · Control | Guard determinista → revisor independiente (`claude-opus-5-5`) → tu confirmación (`thesis pending/approve/reject`), con auditoría y ciclo de vida impuesto por la base de datos | ✅ |
 | 6 · Paper | Cartera `thesis.paper_positions`, métricas | pendiente |
 | 7 · Observabilidad | Instrumentación de cada llamada LLM/herramienta, coste por decisión | base lista (Phoenix) |
 
@@ -145,6 +145,61 @@ research (suficiente) ─┴─► analista: JSON {propose | no_trade, entrada, 
   decidió, el modelo que respondió y su `trace_id`.
 - Código de salida de `propose`: 0 tesis en borrador, 3 sin tesis (no_trade, rechazada o investigación débil), 1 error.
 
+### Fase 5: control (guard, revisor independiente y tu confirmación)
+
+```bash
+uv run thesis propose BTC/USDT        # borrador -> guard -> revisor, todo seguido
+uv run thesis review 12               # reintenta el control de un borrador (o una revisión que falló)
+uv run thesis pending                 # lo que espera tu decisión, con el dictamen del revisor
+uv run thesis approve 12              # solo en una terminal interactiva y escribiendo el par
+uv run thesis reject 12 --note "no me convence"
+```
+
+```
+draft ──guard──► under_review ──revisor──► pending_confirmation ──tú──► approved ──(fase 6)──► executed
+  │                  │                          │                      │
+  ▼                  ▼                          ▼                      ▼
+guard_rejected   review_rejected             rejected / expired      expired
+```
+
+1. **Guard** (`control/guard.py`, código): confianza ≥ 55 %, beneficio/riesgo ≥ 1,5, esperanza positiva, riesgo ≤ 1 %,
+   exposición total de las tesis activas ≤ 30 %, una sola tesis activa por par, ≤ 5 tesis que pasen el guard en 24 h,
+   precio todavía a ≤ 1 % de la entrada e investigación suficiente. Si falla, no se gasta en el revisor.
+2. **Revisor independiente** (`control/reviewer.py`, `claude-opus-5-5`): intenta refutar la tesis. Ve la afirmación del
+   analista (a verificar), la evidencia citada y las señales actuales, pero no la investigación del analista. Responde
+   un JSON con cuatro comprobaciones (la evidencia apoya la compra, stop razonable, objetivo realista, riesgos
+   cubiertos) y un veredicto. Reglas en código: el revisor no puede ser ningún modelo que haya intervenido (tampoco
+   por un fallback: si responde uno de ellos, la revisión se anula) y un *approve* con una comprobación fallida pasa a
+   *reject*. Si la revisión falla por la API, la tesis se queda en `under_review` para reintentarla.
+3. **Tú** decides. `approve` te muestra la tesis, te pide escribir el par y la **contraseña del rol `thesis_human`**,
+   que solo tú conoces (no está en `.env` ni en el código). Al aprobar se comprueba que la tesis sea exactamente la que
+   viste y que el precio **en vivo** (Binance, solo lectura) siga a ≤ 1 % de la entrada; sin precio en vivo no se
+   aprueba. Rechazar no pide contraseña: es la opción prudente.
+4. **Caducidad:** lo que nadie confirma en `THESIS_TTL_HOURS` (2 h) pasa a `expired`. La fecha de creación la pone la
+   base de datos y ninguna tesis puede caducar a más de 48 h.
+5. **Solo una tesis aprobada** puede abrir una posición paper (trigger en `thesis.paper_positions`, para la fase 6).
+
+**La base de datos lo impone también** (trigger `theses_lifecycle`): solo se crean borradores, el contenido de una
+tesis no cambia nunca, no se salta ningún paso, no hay `pending_confirmation` sin un *approve* del revisor ni `approved`
+sin una confirmación humana y sin caducar, y solo puede haber una tesis activa por par. Cada cambio de estado lo audita
+la propia base de datos en `thesis.events` (actor, motivo y rol real de la conexión), aunque se haga a mano.
+
+#### Confirmación humana: actívala (una vez)
+
+Sin este paso, cualquier programa que corra como tu usuario (un script, cron o un agente de IA con terminal) es
+dueño de las tablas y podría escribir una confirmación o desactivar el trigger. Con él, el esquema pasa a un rol sin
+login (`thesis_owner`), tu usuario pierde el permiso de escribir confirmaciones y solo `thesis_human`, con tu
+contraseña, puede aprobar. Ejecútalo tú:
+
+```bash
+sudo -u postgres psql -d trader_ia -v app_user=ronald -f ~/FinancIA/trading/thesis/db/roles.sql
+sudo -u postgres psql -c "\password thesis_human"
+```
+
+`thesis status` te dice si está protegida. A partir de entonces los cambios de esquema van como superusuario:
+`sudo -u postgres psql -d trader_ia -f db/thesis.sql -v app_user=ronald -f db/roles.sql`. La aprobación conecta por
+`127.0.0.1` con contraseña (lo permite la configuración por defecto de PostgreSQL en Ubuntu).
+
 `thesis status` muestra el modo, los modelos, los límites y si PostgreSQL y Phoenix responden.
 
 ## Reglas que no se rompen
@@ -177,7 +232,19 @@ research (suficiente) ─┴─► analista: JSON {propose | no_trade, entrada, 
 - Las fases 3–5 necesitan `ANTHROPIC_API_KEY`.
 - La confianza la da el modelo y no está calibrada todavía: hará falta comparar confianzas con resultados en paper
   (fase 6) antes de fiarse de ella.
-- Fase 4 no aplica política (confianza mínima, beneficio/riesgo, exposición total, tesis duplicadas): es el guard
-  de la fase 5. Hasta entonces un borrador no puede pasar de `draft`.
+- Los umbrales del guard (55 %, 1,5, 30 %, 5 al día) son razonables pero no están validados: la fase 6 dirá si filtran
+  bien.
+- El revisor reduce errores, pero dos modelos de la misma familia pueden compartir sesgos; tu confirmación es la
+  última barrera, no un trámite.
+- La contraseña de `thesis_human` protege la base de datos, pero no el código: quien pueda modificar el código de
+  `thesis` podría cambiar lo que se te muestra antes de pedírtela. Revisa los cambios antes de aprobar si alguien (o un
+  agente) ha tocado el repositorio.
+- El agente sí puede escribir revisiones (no reescribirlas); un dictamen falso llevaría una tesis a
+  `pending_confirmation`, pero no más allá: aprobar sigue siendo cosa tuya.
+- Lo más fuerte sería aprobar desde otro usuario del sistema o con un `psql` que lances tú a mano: tu usuario
+  controla el código, el `.venv` y la configuración de la shell. Fíate de `db_role` en `thesis.events`, no de `actor`
+  (es texto libre).
+- Tu usuario sigue siendo dueño de la base de datos `trader_ia` (FinancIA y trader-ia la necesitan así); por eso la
+  sesión de aprobación fija su `search_path` y no lee nada que no sea de `thesis_owner`.
 - Las señales solo usan velas; la memoria de casos y las predicciones de FinancIA de trader-ia aún no entran.
 - Las trazas guardan prompts y respuestas: no salen del PC, pero conviene no meter datos personales en ellas.

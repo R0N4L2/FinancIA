@@ -18,16 +18,16 @@ def save_draft(conn, decision, research_id: int | None, research, signals: dict,
     p = decision.proposal
     if decision.status != "draft" or p is None:
         raise ValueError("solo se guardan tesis en estado draft")
-    now = now or datetime.now(timezone.utc)
     refs = set(p.evidence_refs)
     evidence = [e for e in research.evidence if e.get("ref") in refs]   # solo la evidencia en la que se apoya
     with conn.cursor() as cur:
         cur.execute(
-            f"INSERT INTO {_schema(schema)}.theses (created_at, expires_at, symbol, entry, stop, take_profit, size_pct, "
+            # la hora de creación la pone la base de datos (el trigger no acepta otra); la caducidad, relativa a ella
+            f"INSERT INTO {_schema(schema)}.theses (expires_at, symbol, entry, stop, take_profit, size_pct, "
             "horizon_hours, confidence, rationale, evidence, analyst_model, trace_id, research_id, signals, "
-            "invalidation, risk_pct) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id",
-            (now, now + timedelta(hours=ttl_hours), p.symbol, p.entry, p.stop, p.take_profit, p.size_pct,
+            "invalidation, risk_pct) VALUES (now() + %s * interval '1 hour', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+            "%s, %s, %s, %s, %s) RETURNING id",
+            (ttl_hours, p.symbol, p.entry, p.stop, p.take_profit, p.size_pct,
              p.horizon_hours, p.confidence, p.rationale, Jsonb(evidence), decision.model, decision.trace_id,
              research_id, Jsonb(signals), p.invalidation, p.risk_pct))
         return cur.fetchone()[0]

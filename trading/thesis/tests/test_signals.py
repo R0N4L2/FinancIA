@@ -72,3 +72,16 @@ def test_price_older_than_about_an_hour_is_stale(conn):
 def test_snapshot_without_data_raises(conn):
     with pytest.raises(LookupError):
         technical_snapshot(conn, "ETH/USDT", now=NOW, schema="t_sig")
+
+
+def test_fresh_signals_use_the_live_price_and_fail_closed(conn):
+    from thesis.decision.signals import fresh_signals
+    s = fresh_signals(conn, "BTC/USDT", now=NOW, schema="t_sig", price_fn=lambda sym: 351.5)
+    assert s["price"] == 351.5 and s["candle_close"] == 348 and not s["stale"]
+    s = fresh_signals(conn, "BTC/USDT", now=NOW, schema="t_sig", price_fn=lambda sym: None)
+    assert s["stale"] and "vivo" in s["price_source"]
+
+
+def test_binance_symbol_mapping():
+    from thesis.decision.signals import binance_symbol
+    assert binance_symbol("BTC/USDT") == "BTCUSDT"

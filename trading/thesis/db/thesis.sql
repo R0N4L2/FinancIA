@@ -101,3 +101,109 @@ DO $$ BEGIN
             CHECK (risk_pct IS NULL OR (risk_pct > 0 AND risk_pct <= 0.01));
     END IF;
 END $$;
+
+-- Fase 5: auditoría de cada cambio de estado (quién y por qué)
+CREATE TABLE IF NOT EXISTS thesis.events (
+    id           bigserial PRIMARY KEY,
+    thesis_id    bigint NOT NULL REFERENCES thesis.theses(id),
+    at           timestamptz NOT NULL DEFAULT now(),
+    from_status  text NOT NULL,
+    to_status    text NOT NULL,
+    actor        text NOT NULL,                     -- guard | reviewer:<modelo> | humano:<usuario> | caducidad
+    detail       jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS events_thesis_idx ON thesis.events (thesis_id, id);
+ALTER TABLE thesis.reviews ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}';
+
+ALTER TABLE thesis.events ADD COLUMN IF NOT EXISTS db_role text NOT NULL DEFAULT current_user;   -- no se falsea
+ALTER TABLE thesis.confirmations ADD COLUMN IF NOT EXISTS db_role text NOT NULL DEFAULT current_user;
+-- "una revisión en curso": evita dos revisiones simultáneas (y repetir hasta obtener el veredicto deseado)
+ALTER TABLE thesis.theses ADD COLUMN IF NOT EXISTS review_started_at timestamptz;
+-- una sola tesis activa por par, también ante dos procesos a la vez
+CREATE UNIQUE INDEX IF NOT EXISTS theses_one_active_per_symbol ON thesis.theses (symbol)
+    WHERE status IN ('under_review', 'pending_confirmation', 'approved');
+
+-- El ciclo de vida también lo impone la base de datos: solo se crean borradores, el contenido no cambia nunca, no se
+-- salta ningún paso, no hay pending_confirmation sin un "approve" del revisor ni approved sin confirmación humana y
+-- sin caducar. Quién puede escribir una confirmación lo deciden los permisos (db/roles.sql), no este código.
+-- search_path fijo: sin él, quien llama podría redefinir operadores (<>, =) en public y burlar las comprobaciones
+CREATE OR REPLACE FUNCTION thesis.check_transition() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'draft' THEN
+            RAISE EXCEPTION 'una tesis solo puede crearse como borrador, no como %', NEW.status;
+        END IF;
+        IF NEW.expires_at > now() + interval '48 hours' THEN   -- el TTL máximo de config.py
+            RAISE EXCEPTION 'una tesis no puede caducar a más de 48 h';
+        END IF;
+        NEW.created_at := now();
+        NEW.review_started_at := NULL;
+        RETURN NEW;
+    END IF;
+    -- todo es contenido congelado salvo el estado y la reserva de revisión (también columnas futuras)
+    IF to_jsonb(NEW) - 'status' - 'review_started_at' IS DISTINCT FROM to_jsonb(OLD) - 'status' - 'review_started_at' THEN
+        RAISE EXCEPTION 'el contenido de una tesis no se puede modificar: propón una nueva';
+    END IF;
+    IF NEW.status = OLD.status THEN
+        RETURN NEW;
+    END IF;
+    IF (OLD.status, NEW.status) NOT IN (
+        ('draft', 'guard_rejected'), ('draft', 'under_review'), ('draft', 'expired'),
+        ('under_review', 'review_rejected'), ('under_review', 'pending_confirmation'), ('under_review', 'expired'),
+        ('pending_confirmation', 'approved'), ('pending_confirmation', 'rejected'),
+        ('pending_confirmation', 'expired'), ('approved', 'executed'), ('approved', 'expired')) THEN
+        RAISE EXCEPTION 'transición no permitida: % -> %', OLD.status, NEW.status;
+    END IF;
+    IF NEW.status = 'pending_confirmation' AND NOT EXISTS (
+        SELECT 1 FROM thesis.reviews r WHERE r.thesis_id = NEW.id AND r.verdict = 'approve') THEN
+        RAISE EXCEPTION 'pending_confirmation exige un approve del revisor independiente';
+    END IF;
+    IF NEW.status = 'approved' THEN
+        IF NOT EXISTS (SELECT 1 FROM thesis.confirmations c WHERE c.thesis_id = NEW.id AND c.decision = 'approve') THEN
+            RAISE EXCEPTION 'aprobar exige una confirmación humana';
+        END IF;
+        IF NEW.expires_at <= now() THEN
+            RAISE EXCEPTION 'la tesis ha caducado: no se puede aprobar';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS theses_lifecycle ON thesis.theses;
+CREATE TRIGGER theses_lifecycle BEFORE INSERT OR UPDATE ON thesis.theses
+    FOR EACH ROW EXECUTE FUNCTION thesis.check_transition();
+
+-- Auditoría escrita por la base de datos, no por la aplicación: todo cambio de estado deja rastro, incluso un
+-- UPDATE hecho a mano. SECURITY DEFINER: nadie más necesita (ni tiene, con db/roles.sql) permiso para escribir aquí.
+CREATE OR REPLACE FUNCTION thesis.audit_transition() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF TG_RELID <> 'thesis.theses'::regclass THEN   -- no reutilizable desde otra tabla para falsear eventos
+        RAISE EXCEPTION 'audit_transition solo audita thesis.theses';
+    END IF;
+    INSERT INTO thesis.events (thesis_id, from_status, to_status, actor, detail, db_role)
+    VALUES (NEW.id, OLD.status, NEW.status,
+            coalesce(nullif(current_setting('app.thesis_actor', true), ''), 'desconocido'),
+            coalesce(nullif(current_setting('app.thesis_detail', true), '')::jsonb, '{}'::jsonb),
+            session_user);
+    RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS theses_audit ON thesis.theses;
+CREATE TRIGGER theses_audit AFTER UPDATE OF status ON thesis.theses
+    FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION thesis.audit_transition();
+REVOKE EXECUTE ON FUNCTION thesis.audit_transition() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION thesis.check_transition() FROM PUBLIC;
+
+-- Solo una tesis aprobada (por ti) puede abrir una posición paper (fase 6)
+CREATE OR REPLACE FUNCTION thesis.check_position() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM thesis.theses t WHERE t.id = NEW.thesis_id AND t.status = 'approved') THEN
+        RAISE EXCEPTION 'solo una tesis aprobada puede abrir una posición paper';
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE EXECUTE ON FUNCTION thesis.check_position() FROM PUBLIC;
+DROP TRIGGER IF EXISTS paper_positions_need_approval ON thesis.paper_positions;
+CREATE TRIGGER paper_positions_need_approval BEFORE INSERT ON thesis.paper_positions
+    FOR EACH ROW EXECUTE FUNCTION thesis.check_position();

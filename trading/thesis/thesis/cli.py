@@ -9,13 +9,19 @@
   thesis propose PAR  investigación + señales técnicas -> tesis en borrador (draft). NO ejecuta nada
                       (--research ID reutiliza una investigación guardada; --question para otra pregunta)
   thesis list         últimas tesis y su estado
+  thesis review ID    guard + revisor independiente (claude-opus-5-5) sobre un borrador (propose lo hace solo)
+  thesis pending      tesis que esperan tu confirmación
+  thesis approve ID   apruebas tú, en una terminal interactiva, escribiendo el par (paper; se ejecuta en la fase 6)
+  thesis reject ID    rechazas tú (--note para dejar el motivo)
 
 Las fases siguientes añaden `pending`, `approve <id>` y `reject <id>` (confirmación humana).
 """
 import argparse
 import asyncio
+import getpass
 import os
 import re
+import sys
 import urllib.request
 
 from .config import load_settings
@@ -27,7 +33,17 @@ def _db_ok(dsn: str) -> tuple[bool, str]:
         with psycopg.connect(dsn, connect_timeout=3) as conn, conn.cursor() as cur:
             cur.execute("SELECT to_regclass('thesis.theses')")
             present = cur.fetchone()[0] is not None
-        return True, "esquema thesis presente" if present else "falta el esquema: psql -d trader_ia -f db/thesis.sql"
+            cur.execute("SELECT pg_get_userbyid(nspowner) = current_user, "
+                        "EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'thesis_human') "
+                        "FROM pg_namespace WHERE nspname = 'thesis'")
+            row = cur.fetchone()
+        if not present:
+            return True, "falta el esquema: psql -d trader_ia -f db/thesis.sql"
+        owner, human = row
+        if owner or not human:
+            return True, ("esquema thesis presente, pero la confirmación humana NO está protegida: "
+                          "aplica db/roles.sql (README, «Confirmación humana»)")
+        return True, "esquema thesis presente; confirmación humana protegida por el rol thesis_human"
     except psycopg.Error as e:
         return False, type(e).__name__
 
@@ -216,7 +232,7 @@ def _run_propose(symbol: str, question: str | None, research_id: int | None, s, 
     import psycopg
 
     from .decision.analyst import Decision, Limits, decide
-    from .decision.signals import technical_snapshot
+    from .decision.signals import fresh_signals
     from .decision.store import save_draft
     from .retrieval.agent import ResearchResult
     from .retrieval.store import load_research
@@ -225,7 +241,7 @@ def _run_propose(symbol: str, question: str | None, research_id: int | None, s, 
     tracer = init_tracing(s.phoenix_endpoint)
     with psycopg.connect(s.db_dsn, connect_timeout=5, autocommit=True) as conn:
         try:
-            signals = technical_snapshot(conn, symbol)
+            signals = fresh_signals(conn, symbol)
         except LookupError as e:
             return ResearchResult(question or "", "", "insufficient"), Decision("skipped", reasons=[str(e)]), None, None
         if research_id is not None:
@@ -245,7 +261,7 @@ def _run_propose(symbol: str, question: str | None, research_id: int | None, s, 
     return r, d, tid, research_id
 
 
-def propose(symbol: str, question: str | None, research_id: int | None, save: bool) -> int:
+def propose(symbol: str, question: str | None, research_id: int | None, save: bool, review: bool = True) -> int:
     import psycopg
 
     if not _SYMBOL.fullmatch(symbol):
@@ -281,10 +297,183 @@ def propose(symbol: str, question: str | None, research_id: int | None, save: bo
         print(f"  evidencia: {', '.join(p.evidence_refs)}")
         for note in d.notes:
             print(f"  ⚠ {note}")
-        print(f"No se ha ejecutado nada: la tesis caduca en {s.ttl_hours:g} h; el guard, el revisor y tu confirmación "
-              "llegan en la fase 5.")
+        print(f"No se ha ejecutado nada: la tesis caduca en {s.ttl_hours:g} h si no la confirmas.")
+        if tid and review:
+            print()
+            from .control.workflow import StateError
+            try:
+                return _print_control(tid, _run_control(s, tid))
+            except (StateError, psycopg.Error) as e:   # la tesis ya está guardada: el control se puede repetir
+                print(f"El control no terminó ({type(e).__name__}); repítelo con: thesis review {tid}")
+                return 1
+        if tid:
+            print(f"Revísala con: thesis review {tid}")
         return 0
     return 3 if d.status in ("no_trade", "skipped", "rejected") else 1
+
+
+def _run_control(s, tid: int):
+    import anthropic
+    import psycopg
+
+    from .control.workflow import run_control
+    from .decision.signals import fresh_signals
+    from .telemetry import init_tracing
+
+    with psycopg.connect(s.db_dsn, connect_timeout=5) as conn:
+        return run_control(conn, tid, anthropic.Anthropic(), s.reviewer_model, s.analyst_model,
+                           signals_fn=fresh_signals, tracer=init_tracing(s.phoenix_endpoint))
+
+
+CONTROL_LABEL = {"guard_rejected": "rechazada por el guard", "review_rejected": "rechazada por el revisor",
+                 "pending_confirmation": "aprobada por el revisor: espera TU confirmación",
+                 "under_review": "en revisión (la revisión falló; reinténtala con thesis review)",
+                 "missing": "no existe"}
+
+
+def _print_control(tid: int, res) -> int:
+    print(f"Control de la tesis #{tid}: {CONTROL_LABEL.get(res.status, res.status)}")
+    rv = res.review
+    if rv and rv.model:
+        print(f"  revisor {rv.model} · veredicto {rv.verdict or '-'} · {rv.input_tokens} tokens de entrada, "
+              f"{rv.output_tokens} de salida")
+    for reason in res.reasons:
+        print(f"  {'✓' if res.status == 'pending_confirmation' else '✗'} {_printable(reason)}")
+    for concern in (rv.concerns if rv else []):
+        print(f"  ⚠ {_printable(concern)}")
+    if res.status == "pending_confirmation":
+        print(f"Para decidir: thesis approve {tid}  ·  thesis reject {tid} --note \"motivo\"")
+        return 0
+    return 3 if res.status in ("guard_rejected", "review_rejected") else 1
+
+
+def review_cmd(tid: int) -> int:
+    import psycopg
+
+    from .control.workflow import StateError
+    s = load_settings()
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        print("Falta ANTHROPIC_API_KEY: escríbela tú en el .env de trading/thesis (nunca en el código).")
+        return 1
+    try:
+        return _print_control(tid, _run_control(s, tid))
+    except StateError as e:
+        print(f"{e}: otro proceso la cambió. Mira thesis list.")
+        return 1
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde o falta aplicar db/thesis.sql ({type(e).__name__}).")
+        return 1
+
+
+def _pending_rows(s) -> list[dict]:
+    import psycopg
+
+    from .control.workflow import pending
+    with psycopg.connect(s.db_dsn, connect_timeout=5) as conn:
+        return pending(conn)
+
+
+def _pending_one(s, tid: int) -> dict | None:
+    return next((p for p in _pending_rows(s) if p["id"] == tid), None)
+
+
+def _describe(p: dict) -> str:
+    return (f"#{p['id']} {p['symbol']} · compra spot (paper) · entrada {p['entry']:g} · stop {p['stop']:g} · "
+            f"objetivo {p['take_profit']:g} · tamaño {p['size_pct']:.2%} · riesgo {(p['risk_pct'] or 0):.2%} · "
+            f"confianza {p['confidence']:.0%} · caduca {str(p['expires_at'])[:16]}")
+
+
+def pending_cmd() -> int:
+    import psycopg
+    try:
+        rows = _pending_rows(load_settings())
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde o falta aplicar db/thesis.sql ({type(e).__name__}).")
+        return 1
+    if not rows:
+        print("No hay tesis pendientes de confirmación.")
+    for p in rows:
+        print(_describe(p))
+        print(f"  por qué: {_printable(p['rationale'])}")
+        print(f"  se invalida si: {_printable(p['invalidation'])}")
+        print(f"  revisor {p['reviewer_model']}: {_printable(p['review_reasons'])}")
+        for concern in (p.get("review_details") or {}).get("concerns", []):
+            print(f"  ⚠ {_printable(concern)}")
+    return 0
+
+
+HUMAN_ROLE = "thesis_human"
+
+
+def _human(s, tid: int, decision: str, note: str | None, expected: dict | None = None):
+    """Aprobar conecta como thesis_human con una contraseña que tecleas tú y no se guarda en ningún sitio: es lo que
+    impide que un script o un agente (que corren como tu usuario) aprueben por ti. Rechazar usa la conexión normal.
+
+    La sesión de aprobación solo toca objetos de thesis_owner: el precio se calcula antes, en la conexión normal
+    (market.ohlcv es de tu usuario y podría ejecutar código suyo), y el search_path va fijo."""
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+
+    from .control.workflow import human_decision
+    from .decision.signals import fresh_signals
+    with psycopg.connect(s.db_dsn, connect_timeout=5) as app_conn:
+        if decision != "approve":
+            return human_decision(app_conn, tid, decision, getpass.getuser(), note, signals_fn=fresh_signals,
+                                  expected=expected)
+        symbol = (expected or {}).get("symbol")
+        signals = fresh_signals(app_conn, symbol) if symbol else {"stale": True}
+    dsn = conninfo_to_dict(s.db_dsn)
+    password = getpass.getpass(f"Contraseña del rol {HUMAN_ROLE}: ")
+    with psycopg.connect(host="127.0.0.1", port=dsn.get("port", "5432"), dbname=dsn.get("dbname", "trader_ia"),
+                         user=HUMAN_ROLE, password=password, connect_timeout=5, require_auth="scram-sha-256",
+                         options="-c search_path=pg_catalog,pg_temp") as conn:
+        return human_decision(conn, tid, decision, getpass.getuser(), note, signals_fn=lambda c, sym: signals,
+                              expected=expected)
+
+
+def approve_cmd(tid: int) -> int:
+    # La aprobación es humana: exige una terminal interactiva y escribir el par. Un script (o un agente) no puede.
+    if not sys.stdin.isatty():
+        print("La aprobación solo se hace a mano, desde una terminal interactiva.")
+        return 1
+    s = load_settings()
+    p = _pending_one(s, tid)
+    if p is None:
+        print(f"La tesis #{tid} no está pendiente de confirmación (thesis pending).")
+        return 1
+    print(_describe(p))
+    print(f"  revisor {p.get('reviewer_model')}: {_printable(p.get('review_reasons'))}")
+    print("Es paper trading: dinero simulado. Aprobar no ejecuta todavía nada (la ejecución paper llega en la fase 6).")
+    if input(f"Escribe el par ({p['symbol']}) para aprobar, o Intro para cancelar: ").strip() != p["symbol"]:
+        print("Cancelado: no se ha aprobado nada.")
+        return 1
+    import psycopg
+    try:
+        ok, reasons = _human(s, tid, "approve", None, expected=p)
+    except psycopg.OperationalError:
+        print(f"No se pudo conectar como {HUMAN_ROLE}: contraseña incorrecta o rol sin configurar "
+              "(README, «Confirmación humana»). No se ha aprobado nada.")
+        return 1
+    except psycopg.Error as e:
+        print(f"La base de datos rechazó la aprobación ({type(e).__name__}). No se ha aprobado nada.")
+        return 1
+    for r in reasons:
+        print(f"  ✗ {r}")
+    print(f"Tesis #{tid} aprobada por ti." if ok else "No se ha aprobado.")
+    return 0 if ok else 1
+
+
+def reject_cmd(tid: int, note: str | None) -> int:
+    import psycopg
+    try:
+        ok, reasons = _human(load_settings(), tid, "reject", note)
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde ({type(e).__name__}). No se ha rechazado.")
+        return 1
+    for r in reasons:
+        print(f"  ✗ {r}")
+    print(f"Tesis #{tid} rechazada." if ok else "No se ha rechazado.")
+    return 0 if ok else 1
 
 
 def _list_rows(s) -> list[dict]:
@@ -330,12 +519,27 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--research", type=int)
     p.add_argument("--question")
     p.add_argument("--no-save", action="store_true")
+    p.add_argument("--no-review", action="store_true")
     sub.add_parser("list")
+    sub.add_parser("pending")
+    for name in ("review", "approve", "reject"):
+        p = sub.add_parser(name)
+        p.add_argument("id", type=int)
+        if name == "reject":
+            p.add_argument("--note")
     args = parser.parse_args(argv)
     if args.command == "propose":
-        return propose(args.symbol, args.question, args.research, save=not args.no_save)
+        return propose(args.symbol, args.question, args.research, save=not args.no_save, review=not args.no_review)
     if args.command == "list":
         return list_cmd()
+    if args.command == "pending":
+        return pending_cmd()
+    if args.command == "review":
+        return review_cmd(args.id)
+    if args.command == "approve":
+        return approve_cmd(args.id)
+    if args.command == "reject":
+        return reject_cmd(args.id, args.note)
     if args.command == "research":
         return research(args.question, save=not args.no_save)
     if args.command == "search":

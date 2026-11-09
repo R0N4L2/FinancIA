@@ -52,5 +52,6 @@ def test_invalid_thesis_is_rejected_by_the_database(cur, over):
 
 def test_unknown_status_is_rejected(cur):
     _id, *_ = _insert(cur)
-    with pytest.raises(psycopg.errors.IntegrityError):
+    # lo para el trigger del ciclo de vida (y, si no, el CHECK del estado)
+    with pytest.raises((psycopg.errors.IntegrityError, psycopg.errors.RaiseException)):
         cur.execute("UPDATE test_thesis.theses SET status = 'ejecutar_en_real' WHERE id = %s", (_id,))

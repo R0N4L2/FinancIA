@@ -43,10 +43,10 @@ def test_draft_is_saved_with_research_link_evidence_and_expiry(conn):
     tid = save_draft(conn, decision(), research_id=rid, research=r, signals={"price": 100.0}, ttl_hours=2,
                      now=now, schema=S)
     with conn.cursor() as cur:
-        cur.execute(f"SELECT status, expires_at, research_id, jsonb_array_length(evidence), signals->>'price', "
+        cur.execute(f"SELECT status, expires_at - created_at, research_id, jsonb_array_length(evidence), signals->>'price', "
                     f"invalidation, analyst_model, risk_pct FROM {S}.theses WHERE id = %s", (tid,))
         status, expires, rid2, n_ev, price, inv, model, risk = cur.fetchone()
-    assert status == "draft" and expires == now + timedelta(hours=2) and rid2 == rid
+    assert status == "draft" and expires == timedelta(hours=2) and rid2 == rid
     assert n_ev == 2 and price == "100.0" and inv == "cierre < 95" and model == "claude-sonnet-5-5"
     assert abs(risk - 0.05 * 0.04) < 1e-12
     rows = list_theses(conn, schema=S)

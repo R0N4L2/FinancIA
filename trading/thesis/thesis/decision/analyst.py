@@ -15,7 +15,7 @@ from ..retrieval.tools import _safe
 from .limits import Proposal, enforce_limits
 
 log = get_logger("thesis.analyst")
-MAX_TOKENS = 4000
+MAX_TOKENS = 8000
 FIELDS = ("entry", "stop", "take_profit", "size_pct", "horizon_hours", "confidence", "rationale", "invalidation",
           "evidence_refs")
 

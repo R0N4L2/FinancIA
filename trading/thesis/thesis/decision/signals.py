@@ -1,5 +1,6 @@
 """Señales técnicas calculadas en código sobre velas cerradas de market.ohlcv: el modelo las lee, no las calcula."""
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from statistics import fmean
 
@@ -56,6 +57,23 @@ def _trend(f: dict) -> str:
     return "alcista" if c > s50 > s200 else "bajista" if c < s50 < s200 else "lateral"
 
 
+def binance_symbol(symbol: str) -> str:
+    return symbol.replace("/", "")
+
+
+def live_price(symbol: str, timeout: float = 5) -> float | None:
+    """Último precio en Binance (API pública, solo lectura). None si no responde: el llamador lo trata como caducado."""
+    import httpx
+    try:
+        r = httpx.get("https://api.binance.com/api/v3/ticker/price", params={"symbol": binance_symbol(symbol)},
+                      timeout=timeout)
+        r.raise_for_status()
+        price = float(r.json()["price"])
+        return price if price > 0 else None
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        return None
+
+
 def technical_snapshot(conn, symbol: str, now: datetime | None = None, schema: str = "market") -> dict:
     if not _IDENT.fullmatch(schema):
         raise ValueError(f"esquema no válido: {schema}")
@@ -82,3 +100,14 @@ def technical_snapshot(conn, symbol: str, now: datetime | None = None, schema: s
     out["stale"] = now - (last_1h + timedelta(hours=1)) > timedelta(hours=1, minutes=15)
     out["trend_1d"] = _trend(out["1d"]) if "1d" in out and not out["1d"]["stale"] else "desconocida"
     return out
+
+
+def fresh_signals(conn, symbol: str, now: datetime | None = None, schema: str = "market",
+                  price_fn: Callable[[str], float | None] = live_price) -> dict:
+    """Señales de velas cerradas + precio en vivo para comprobar la entrada. Sin precio en vivo: caducado (no se
+    aprueba ni se propone nada sobre un precio que puede tener horas)."""
+    snap = technical_snapshot(conn, symbol, now=now, schema=schema)
+    price = price_fn(symbol)
+    if price is None:
+        return {**snap, "stale": True, "price_source": "sin precio en vivo", "candle_close": snap["price"]}
+    return {**snap, "price": price, "price_source": "binance ticker", "candle_close": snap["price"]}
