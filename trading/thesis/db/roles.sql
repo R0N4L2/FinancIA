@@ -1,11 +1,11 @@
 -- Roles del agente de tesis: que la confirmación humana no la pueda falsificar nadie que corra como tu usuario
 -- (un script, cron o un agente de IA con terminal). Lo ejecutas TÚ, como superusuario:
 --
---   sudo -u postgres psql -d trader_ia -v app_user=ronald -f db/roles.sql
+--   sudo -u postgres psql -d trader_ia -v app_user=ronald < db/roles.sql   (con <: postgres no puede leer tu carpeta)
 --   sudo -u postgres psql -c "\password thesis_human"      (eliges una contraseña; no la guardes en .env)
 --
 -- Después, los cambios de esquema también van como superusuario (el dueño ya no es tu usuario):
---   sudo -u postgres psql -d trader_ia -f db/thesis.sql -v app_user=ronald -f db/roles.sql
+--   cat db/thesis.sql db/roles.sql | sudo -u postgres psql -d trader_ia -v app_user=ronald
 --
 -- Resultado:
 --   thesis_owner (sin login)   dueño del esquema thesis: solo él puede alterar tablas o desactivar triggers

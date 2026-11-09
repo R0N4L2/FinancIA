@@ -192,12 +192,12 @@ login (`thesis_owner`), tu usuario pierde el permiso de escribir confirmaciones 
 contraseña, puede aprobar. Ejecútalo tú:
 
 ```bash
-sudo -u postgres psql -d trader_ia -v app_user=ronald -f ~/FinancIA/trading/thesis/db/roles.sql
+sudo -u postgres psql -d trader_ia -v app_user=ronald < ~/FinancIA/trading/thesis/db/roles.sql
 sudo -u postgres psql -c "\password thesis_human"
 ```
 
 `thesis status` te dice si está protegida. A partir de entonces los cambios de esquema van como superusuario:
-`sudo -u postgres psql -d trader_ia -f db/thesis.sql -v app_user=ronald -f db/roles.sql`. La aprobación conecta por
+`cat db/thesis.sql db/roles.sql | sudo -u postgres psql -d trader_ia -v app_user=ronald`. La aprobación conecta por
 `127.0.0.1` con contraseña (lo permite la configuración por defecto de PostgreSQL en Ubuntu).
 
 `thesis status` muestra el modo, los modelos, los límites y si PostgreSQL y Phoenix responden.
