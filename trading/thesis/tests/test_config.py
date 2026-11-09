@@ -7,7 +7,8 @@ from thesis.config import Settings, load_settings
 def sin_dotenv(monkeypatch):
     monkeypatch.setattr("thesis.config.load_dotenv", lambda *a, **k: False)   # no leer el .env local
     for k in ("TRADING_MODE", "THESIS_ANALYST_MODEL", "THESIS_REVIEWER_MODEL", "PHOENIX_ENDPOINT",
-              "TRADER_DB_DSN", "THESIS_TTL_HOURS", "THESIS_MAX_POSITION_PCT", "THESIS_MAX_RISK_PCT"):
+              "TRADER_DB_DSN", "THESIS_TTL_HOURS", "THESIS_MAX_POSITION_PCT", "THESIS_MAX_RISK_PCT",
+              "THESIS_RESEARCH_MAX_ROUNDS", "THESIS_RESEARCH_MAX_TOOL_CALLS"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -47,3 +48,11 @@ def test_settings_are_immutable():
     with pytest.raises(Exception):
         s.analyst_model = "otro"   # type: ignore[misc]
     assert isinstance(s, Settings)
+
+
+def test_research_limits_have_safe_defaults_and_caps(monkeypatch):
+    s = load_settings()
+    assert s.research_max_rounds == 3 and s.research_max_tool_calls == 10
+    monkeypatch.setenv("THESIS_RESEARCH_MAX_TOOL_CALLS", "500")   # más llamadas = más coste: hay un techo
+    with pytest.raises(SystemExit, match="THESIS_RESEARCH_MAX_TOOL_CALLS"):
+        load_settings()

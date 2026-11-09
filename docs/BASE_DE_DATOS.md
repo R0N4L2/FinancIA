@@ -27,7 +27,7 @@ erDiagram
 | `intel` | agente de tesis (`thesis ingest`) | Contexto macro de World Intel MCP: observaciones fechadas (VIX, DXY, curva de tipos, liquidez, tipos oficiales, índices, cripto) y noticias |
 | `knowledge` | agente de tesis (CocoIndex) | Noticias con su embedding (`vector(384)`, índice HNSW coseno), recalculadas solo si cambian |
 | `knowledge_search` | agente de tesis (txtai) | Índice híbrido de txtai: vectores (pgvector), texto (búsqueda de PostgreSQL) y contenido con filtros |
-| `thesis` | agente de tesis | Tesis, revisiones, confirmaciones humanas y cartera paper propia |
+| `thesis` | agente de tesis | Investigaciones del RAG agéntico (`research`: respuesta citada, evidencia y su calificación), tesis, revisiones, confirmaciones humanas y cartera paper propia |
 | `memory` | trader-ia (`trader.memory.cases`) | Memoria de casos parecidos con **pgvector**: cada vela de 1h como vector + su resultado a 24h |
 | `bot_baseline`, `bot_ai` | Freqtrade | Operaciones, órdenes y cartera de cada bot del A/B |
 

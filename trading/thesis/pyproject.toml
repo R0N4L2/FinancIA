@@ -17,6 +17,7 @@ dependencies = [
     "sqlalchemy>=2.0",
     "sentence-transformers>=6.0,<7",
     "feedparser>=6.0",
+    "anthropic>=1.0",
 ]
 
 [project.scripts]

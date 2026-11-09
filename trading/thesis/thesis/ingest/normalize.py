@@ -46,8 +46,8 @@ def is_stale(o: Observation, now: datetime) -> bool:
 def clean_text(text) -> str:
     if not isinstance(text, str):
         return ""
+    text = html.unescape(text)   # primero desescapar: si no, "&lt;/x&gt;" sobreviviría como etiqueta literal
     text = re.sub(r"<[^>]*$", " ", re.sub(r"<[^>]+>", " ", text))   # también una etiqueta cortada al final
-    text = html.unescape(text)
     return re.sub(r"\s+", " ", text).strip()[:MAX_TEXT]
 
 

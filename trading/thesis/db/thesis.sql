@@ -63,3 +63,26 @@ CREATE TABLE IF NOT EXISTS thesis.paper_positions (
     exit_reason  text,
     pnl_usdt     double precision
 );
+
+-- Investigación (RAG agéntico, fase 3): pregunta, respuesta citada, evidencia y su calificación por código
+CREATE TABLE IF NOT EXISTS thesis.research (
+    id                 bigserial PRIMARY KEY,
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    question           text NOT NULL,
+    answer             text NOT NULL,
+    status             text NOT NULL CHECK (status IN ('sufficient', 'insufficient', 'refusal', 'truncated', 'limit',
+                                                'error')),
+    sufficient         boolean GENERATED ALWAYS AS (status = 'sufficient') STORED,
+    reasons            jsonb NOT NULL DEFAULT '[]',     -- por qué la evidencia no basta (vacío si basta)
+    evidence           jsonb NOT NULL DEFAULT '[]',     -- todo lo recuperado, con referencia, fuente y fecha
+    cited              text[] NOT NULL DEFAULT '{}',
+    invalid_citations  text[] NOT NULL DEFAULT '{}',
+    rounds             int NOT NULL DEFAULT 0,
+    tool_calls         int NOT NULL DEFAULT 0,
+    models             text[] NOT NULL DEFAULT '{}',    -- modelos que respondieron (incluye fallbacks)
+    input_tokens       int NOT NULL DEFAULT 0,
+    output_tokens      int NOT NULL DEFAULT 0,
+    cache_read_tokens  int NOT NULL DEFAULT 0,          -- leídos de la caché de prompt (más baratos)
+    trace_id           text
+);
+CREATE INDEX IF NOT EXISTS research_created_idx ON thesis.research (created_at DESC);

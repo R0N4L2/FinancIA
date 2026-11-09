@@ -15,6 +15,8 @@ class Settings:
     ttl_hours: float              # una tesis sin confirmar caduca a las N horas
     max_position_pct: float       # tamaño máximo de una posición, fracción del capital paper
     max_risk_pct: float           # pérdida máxima si salta el stop, fracción del capital paper
+    research_max_rounds: int      # rondas de investigación (reformulaciones) antes de rendirse
+    research_max_tool_calls: int  # llamadas a herramientas por investigación: acota el coste
 
 
 def _num(name: str, default: str, low: float, high: float) -> float:
@@ -44,4 +46,6 @@ def load_settings() -> Settings:
         ttl_hours=_num("THESIS_TTL_HOURS", "2", 0, 48),
         max_position_pct=_num("THESIS_MAX_POSITION_PCT", "0.10", 0, 0.10),
         max_risk_pct=_num("THESIS_MAX_RISK_PCT", "0.01", 0, 0.01),
+        research_max_rounds=int(_num("THESIS_RESEARCH_MAX_ROUNDS", "3", 0, 5)),
+        research_max_tool_calls=int(_num("THESIS_RESEARCH_MAX_TOOL_CALLS", "10", 0, 20)),
     )

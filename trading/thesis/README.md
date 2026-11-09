@@ -14,7 +14,7 @@ riesgo de `trading/trader-ia`. Arquitectura general: [docs/ARQUITECTURA.md](../.
 | 0 · Base | Configuración (solo paper, revisor ≠ analista, límites), logging JSON con `trace_id`, trazas OpenTelemetry → Phoenix, esquema `thesis`, CLI `thesis status` | ✅ |
 | 1 · Ingesta | World Intel MCP → esquema `intel` (observaciones fechadas + noticias); OHLCV sigue en `market.ohlcv`. `thesis ingest` | ✅ |
 | 2 · Conocimiento | Noticias → CocoIndex (embeddings incrementales, `knowledge.news` + HNSW) → txtai (búsqueda híbrida en `knowledge_search`). `thesis index`, `thesis search` | ✅ |
-| 3 · RAG agéntico | Elige fuente/herramienta y reintenta si la evidencia es débil | pendiente |
+| 3 · RAG agéntico | Claude elige herramienta (noticias, macro, velas); el código califica la evidencia y pide reformular si es débil; respuesta citada en `thesis.research`. `thesis research` | ✅ |
 | 4 · Decisión | Analista (`claude-sonnet-5-5`) → tesis, sin ejecutar | pendiente |
 | 5 · Control | Guard determinista → revisor (`claude-opus-5-5`) → `thesis approve/reject` | pendiente |
 | 6 · Paper | Cartera `thesis.paper_positions`, métricas | pendiente |
@@ -85,6 +85,37 @@ cp deploy/systemd/thesis-ingest.* ~/.config/systemd/user/ && systemctl --user da
 systemctl --user enable --now thesis-ingest.timer
 ```
 
+### Fase 3: RAG agéntico
+
+```bash
+uv run thesis research "¿Cómo afecta el hackeo de Binance a BTC esta semana?"   # llama a Claude: cuesta dinero
+uv run thesis research "..." --no-save                                           # no guarda en thesis.research
+```
+
+```
+pregunta ─► Claude (analista) ─► herramientas de solo lectura ─► evidencia numerada [N#] [M#] [C#]
+                ▲                 search_news · macro_snapshot · market_snapshot        │
+                │                                                                       ▼
+                └──── "la evidencia es débil: …" ◄── NO ── grade() + citas válidas (código) ── SÍ ─► respuesta
+```
+
+- **Quien investiga no decide si basta.** `retrieval/evidence.py` califica: ≥ 2 noticias relevantes (puntuación
+  híbrida ≥ 0,33, calibrada con la base real), de ≥ 2 fuentes, alguna de los últimos 7 días, más velas no caducadas
+  del activo. Lo caducado se muestra pero no cuenta. Además, cada referencia citada debe existir y la respuesta
+  debe citar algo.
+- **Si es débil**, se le dice al modelo qué falta y reformula (otra consulta, idioma, categoría, herramienta), hasta
+  `THESIS_RESEARCH_MAX_ROUNDS` (3; techo 5). Si no lo consigue, el resultado queda `insufficient` con los motivos:
+  no se maquilla.
+- **Límites en código:** `THESIS_RESEARCH_MAX_TOOL_CALLS` (10; techo 20) y un tope duro de peticiones a la API.
+- **Herramientas sin efectos:** ninguna escribe ni opera; argumentos validados (esquema estricto + código) y SQL
+  con parámetros. El texto de las noticias va dentro de `<datos_no_fiables>` y el prompt prohíbe seguir órdenes
+  que aparezcan ahí.
+- **Llamada a Claude:** bucle manual de herramientas, historial solo-añadir, caché de prompt automática, esfuerzo
+  `medium` y *fallbacks* de servidor (`fallbacks: "default"`): si un clasificador rechaza la petición, la API la
+  reintenta en otro modelo. Los modelos que respondieron quedan en `thesis.research.models`.
+- **Trazas:** cada investigación es una traza en Phoenix (cadena → llamadas LLM con tokens → herramientas).
+- Código de salida: 0 suficiente, 3 insuficiente, 1 error de clave o conexión.
+
 `thesis status` muestra el modo, los modelos, los límites y si PostgreSQL y Phoenix responden.
 
 ## Reglas que no se rompen
@@ -105,7 +136,13 @@ systemctl --user enable --now thesis-ingest.timer
 - Coste: Opus como revisor es caro; la fase 7 medirá el coste real por decisión.
 - World Intel MCP: revisado (sin ejecución de comandos fuera de sus tests, solo APIs públicas, claves opcionales).
   Los tipos de los bancos centrales vienen de una tabla interna desactualizada: se marcan como caducados.
-- El texto de las noticias es **dato no fiable**: en las fases 3–4 se pasará al modelo marcado como tal, nunca como instrucciones.
+- El texto de las noticias es **dato no fiable**: va marcado como tal y el prompt lo dice, pero ninguna defensa
+  contra la inyección de prompts es perfecta. Por eso las herramientas son de solo lectura y, desde la fase 5, nada
+  se ejecuta sin guard, revisor y confirmación humana.
+- La calificación de la evidencia es cuantitativa (relevancia, fuentes, frescura); no comprueba que la respuesta
+  interprete bien lo citado. Eso lo hará el revisor independiente (fase 5).
+- Los *fallbacks* pueden hacer que responda otro modelo; queda registrado, y la fase 5 debe impedir que el revisor
+  coincida con cualquier modelo que haya intervenido en la investigación.
 - Las fuentes mandan: sin noticias cripto ni de bancos centrales la búsqueda no encontraba nada útil para tesis
   cripto; por eso se añadieron los RSS propios. La calidad del RAG depende de ampliar fuentes, no del modelo.
 - Las fases 3–5 necesitan `ANTHROPIC_API_KEY`.

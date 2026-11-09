@@ -4,11 +4,15 @@
   thesis ingest    contexto macro y noticias de World Intel MCP -> esquema intel
   thesis index     noticias -> embeddings (CocoIndex, incremental) -> índice híbrido (txtai)
   thesis search Q  búsqueda híbrida en la base de conocimiento (--k, --since AAAA-MM-DD, --category)
+  thesis research Q  RAG agéntico: Claude investiga con las herramientas y el código califica la evidencia
+                     (llama a la API de Anthropic: cuesta dinero; --no-save para no guardar en thesis.research)
 
 Las fases siguientes añaden `pending`, `approve <id>` y `reject <id>` (confirmación humana).
 """
 import argparse
 import asyncio
+import os
+import re
 import urllib.request
 
 from .config import load_settings
@@ -115,6 +119,76 @@ def search(query: str, k: int, since: str | None, category: str | None) -> int:
     return 0
 
 
+STATUS_LABEL = {"sufficient": "evidencia suficiente", "insufficient": "evidencia INSUFICIENTE",
+                "refusal": "el modelo rechazó la petición", "truncated": "respuesta cortada",
+                "limit": "se alcanzó el límite de peticiones", "error": "error de la API (resultado parcial)"}
+_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")
+
+
+def _printable(text) -> str:
+    """Texto de terceros o del modelo: sin secuencias de escape que falseen lo que muestra la terminal."""
+    return _CONTROL.sub("", str(text or ""))
+
+
+def _run_research(question: str, s, save: bool):
+    """Devuelve (resultado, id guardado, error al guardar). La investigación nunca se pierde por no poder guardarla."""
+    import anthropic
+    import psycopg
+
+    from .knowledge.search import KnowledgeIndex
+    from .retrieval.agent import research as run
+    from .retrieval.store import save_research
+    from .retrieval.tools import Toolbox
+    from .telemetry import init_tracing
+
+    tracer = init_tracing(s.phoenix_endpoint)
+    idx = KnowledgeIndex(s.db_dsn)
+    try:
+        # autocommit: ninguna transacción queda abierta durante los minutos que dura la investigación
+        with psycopg.connect(s.db_dsn, connect_timeout=5, autocommit=True) as conn:
+            r = run(question, anthropic.Anthropic(), s.analyst_model, Toolbox(conn, idx), tracer=tracer,
+                    max_rounds=s.research_max_rounds, max_tool_calls=s.research_max_tool_calls)
+            if not save:
+                return r, None, None
+            try:
+                return r, save_research(conn, r), None
+            except psycopg.Error as e:
+                return r, None, type(e).__name__
+    finally:
+        idx.close()
+
+
+def research(question: str, save: bool) -> int:
+    import psycopg
+
+    s = load_settings()
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        print("Falta ANTHROPIC_API_KEY: escríbela tú en el .env de trading/thesis (nunca en el código).")
+        return 1
+    try:
+        r, rid, save_error = _run_research(question, s, save)
+    except psycopg.Error as e:
+        print(f"PostgreSQL no responde o falta un esquema ({type(e).__name__}): prueba thesis status.")
+        return 1
+    print(_printable(r.answer) or "(sin respuesta)")   # texto basado en datos no fiables: solo se muestra
+    print(f"\n— {STATUS_LABEL.get(r.status, r.status)} · {r.rounds} rondas · {r.tool_calls} herramientas · "
+          f"{r.input_tokens} tokens de entrada ({r.cache_read_tokens} de caché), {r.output_tokens} de salida · "
+          f"{', '.join(r.models) or 'sin respuesta del modelo'}")
+    for reason in r.reasons:
+        print(f"  ✗ {reason}")
+    cited = set(r.cited)
+    for e in r.evidence:
+        if e["ref"] in cited:
+            when = (e.get("observed_at") or "")[:16]
+            print(_printable(f"  [{e['ref']}] {when} · {e['source']} · {e['summary'][:110]}"
+                             f"{' (CADUCADO)' if e.get('stale') else ''}{'  ' + e['link'] if e.get('link') else ''}"))
+    if rid:
+        print(f"Guardada como thesis.research #{rid}")
+    if save_error:
+        print(f"No se pudo guardar en thesis.research ({save_error}); ¿falta aplicar db/thesis.sql?")
+    return 0 if r.status == "sufficient" else 3
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="thesis", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -126,7 +200,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--since")
     p.add_argument("--category")
+    p = sub.add_parser("research")
+    p.add_argument("question")
+    p.add_argument("--no-save", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "research":
+        return research(args.question, save=not args.no_save)
     if args.command == "search":
         return search(args.query, args.k, args.since, args.category)
     return {"status": status, "ingest": ingest, "index": index}[args.command]()
