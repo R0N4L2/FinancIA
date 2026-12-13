@@ -1,0 +1,11 @@
+# PLANTILLA: ejecuta el vigilante cada minuto, tambien despues de un corte de luz.
+[Unit]
+Description=Vigilante del trading bot cada minuto
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

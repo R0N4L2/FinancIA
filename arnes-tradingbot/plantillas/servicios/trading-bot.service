@@ -1,0 +1,23 @@
+# PLANTILLA systemd (fase 10). Instalar como servicio de usuario:
+#   cp trading-bot.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+#   systemctl --user enable --now trading-bot && loginctl enable-linger $USER   # arranca al encender
+[Unit]
+Description=Trading bot (PAPER) - deterministico, con gestor de riesgo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/trading-bot
+Environment=POLARS_MAX_THREADS=2
+# 1) chequeo previo sin pruebas (rapido); si falla, el bot NO arranca
+ExecStartPre=%h/trading-bot/scripts/preflight.sh --sin-pruebas
+# 2) el bot concilia con el broker antes de operar (lo implementa la fase 10)
+ExecStart=%h/.local/bin/uv run --frozen python -m bot.vivo --modo paper
+Restart=on-failure
+RestartSec=30
+Nice=5
+MemoryMax=1500M
+
+[Install]
+WantedBy=default.target

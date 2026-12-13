@@ -1,0 +1,31 @@
+# PLANTILLA de limites de riesgo. El dueno la copia a config/risk_limits.yaml, genera el hash
+# (sha256sum risk_limits.yaml > risk_limits.sha256) y bloquea ambos. El bot no arranca si el hash no coincide.
+# Montos y porcentajes como TEXTO: el bot los lee con decimal.Decimal (nunca float).
+version: 1
+contrato: "DESIGN_APPROVED.md v1"
+modo_permitido: [backtest, paper]          # live BLOQUEADO (fase 11, autorizacion escrita)
+
+riesgo_por_operacion_pct: "1"              # distancia entrada-stop x cantidad <= 1 % del capital
+perdida_diaria_max_pct: "2"                # al alcanzarla: sin nuevas entradas hasta 00:00 UTC
+drawdown_max_pct: "10"                     # desde el maximo de capital: crea KILL y espera al dueno
+reinicio_diario_utc: "00:00"
+
+max_posiciones_abiertas: 3                 # en total, sumando todos los mercados
+exposicion_max_por_simbolo_pct: "20"
+
+stop_loss_obligatorio: true                # sin stop residente en el broker no hay orden
+solo_spot: true
+solo_largos: true
+apalancamiento: false
+margen: false
+futuros: false
+opciones: false
+ventas_en_corto: false
+
+filtro_costos_k: "2"                       # ganancia_esperada_bruta >= k x costo_operacion
+
+acciones_cerrar_antes_fin_sesion: true     # sin posiciones de acciones de un dia para otro
+
+lista_blanca:
+  alpaca_paper: [SPY, QQQ, AAPL, MSFT, NVDA]
+  binance_testnet: [BTC/USDT, ETH/USDT]
