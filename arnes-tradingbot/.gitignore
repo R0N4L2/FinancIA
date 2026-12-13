@@ -1,0 +1,14 @@
+# Nunca subir claves ni datos locales
+.env
+*.env
+.env.*
+**/secrets*
+*.key
+*.pem
+data/
+logs/
+*.parquet
+*.sqlite*
+*.jsonl
+.venv/
+__pycache__/
